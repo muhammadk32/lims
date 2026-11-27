@@ -16,10 +16,12 @@ INNER_GRID_WIDTH = 0.5
 CORNER_RADIUS = 8
 
 
-def apply_block_style(table, extra_cmds=None, rounded=True):
+def apply_block_style(table, extra_cmds=None, rounded=True,
+                      outer_color=None, outer_width=None):
     """Apply the standard ADAM Labs block look to a ReportLab Table.
 
-    - Rounded outer BOX (black, 1.2pt)
+    - Rounded outer BOX (black, 1.2pt by default; override with
+      outer_color / outer_width for softer borders)
     - Grey inner GRID (0.5pt)
     - Standard cell padding
     - Any extra commands from `extra_cmds` are appended (e.g. BACKGROUND, SPAN)
@@ -30,9 +32,11 @@ def apply_block_style(table, extra_cmds=None, rounded=True):
     """
     from reportlab.platypus import TableStyle
 
+    _oc = outer_color if outer_color is not None else OUTER_BORDER_COLOR
+    _ow = OUTER_BORDER_WIDTH if outer_width is None else outer_width
     cmds = [
         ('GRID', (0, 0), (-1, -1), INNER_GRID_WIDTH, INNER_GRID_COLOR),
-        ('BOX', (0, 0), (-1, -1), OUTER_BORDER_WIDTH, OUTER_BORDER_COLOR),
+        ('BOX', (0, 0), (-1, -1), _ow, _oc),
     ]
     if rounded:
         cmds.append(('ROUNDEDCORNERS', [CORNER_RADIUS]*4))
@@ -93,3 +97,20 @@ def resolve_section_titles(test, default_label=''):
         out = [x for x in out if not (x in seen or seen.add(x))]
         return out
     return [cat_label or default_label] if (cat_label or default_label) else []
+
+
+def centered_title_col_widths(title_html, width,
+                              font_name='Helvetica-Bold', font_size=12):
+    """Return [left, mid, right] colWidths so `title_html` sits dead-centre
+    across `width`, leaving equal space on both sides. The right column still
+    reaches the far edge for right-aligned dates."""
+    import re
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    tw = 0.0
+    for ln in re.split(r'<br\s*/?>', title_html or ''):
+        plain = re.sub(r'<[^>]+>', '', ln).strip()
+        if plain:
+            tw = max(tw, stringWidth(plain, font_name, font_size))
+    tw = min(max(tw * 1.04, 8.0), width * 0.70)
+    side = max((width - tw) / 2.0, 4.0)
+    return [side, width - 2 * side, side]

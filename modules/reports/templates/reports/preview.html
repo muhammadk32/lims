@@ -8,11 +8,15 @@
 
 {% block head %}
 <style>
+  .report-wrap {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
   .report-sheet {
-    max-width: 800px;
+    max-width: 100%;
     margin: 0 auto;
     background: white;
-    padding: 40px;
+    padding: 32px 0;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
     border-radius: 8px;
   }
@@ -49,19 +53,31 @@
   }
   .info-section .row-item:last-child { border-bottom: none; }
   .info-section .label { color: #6c757d; }
-  .report-table th {
-    background: #0d6efd;
-    color: white;
-    padding: 10px 12px;
+  /* High-specificity + !important required: global polish.css/admin_theme.css
+     force a blue gradient on every thead th and load AFTER this block. */
+  .report-sheet table.report-table > thead > tr > th {
+    background: #dee2e6 !important;
+    background-image: none !important;
+    color: #212529 !important;
+    padding: 10px 12px !important;
     font-size: 0.85rem;
+    text-align: center !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .report-sheet table.report-table > thead > tr > th:first-child {
+    text-align: left !important;
   }
   .report-table td {
     padding: 10px 12px;
     font-size: 0.9rem;
     vertical-align: middle;
   }
+  .report-table td:nth-child(2),
+  .report-table td:nth-child(3),
+  .report-table td:nth-child(4) { text-align: center; }
   .abnormal-row { background: #f8d7da !important; }
-  .abnormal-row td:nth-child(2) { color: #b02a37; font-weight: 600; }
+  .abnormal-row td:nth-child(4) { color: #b02a37; font-weight: 600; }
   .panel-header-row { background: #dbeafe !important; }
   .panel-header-row td { font-weight: 700; color: #1e40af; }
   .panel-child td:first-child { padding-left: 30px; color: #495057; }
@@ -92,7 +108,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<div class="container-fluid py-4 report-wrap">
 
   <div class="d-flex justify-content-between align-items-center mb-3">
     <a href="{{ url_for('reports.index') }}" class="text-decoration-none small">
@@ -127,11 +143,11 @@
 
       <div class="info-section">
         <h6>Patient Information</h6>
-        <div class="row-item"><span class="label">Name</span><span class="fw-semibold">{{ order.patient.full_name }}</span></div>
+        <div class="row-item"><span class="label">Name</span><span class="fw-semibold">{{ order.patient_display_name }}</span></div>
         <div class="row-item"><span class="label">Code</span><span>{{ order.patient.patient_code }}</span></div>
-        <div class="row-item"><span class="label">Gender</span><span>{{ order.patient.gender or '—' }}</span></div>
-        <div class="row-item"><span class="label">Age</span><span>{{ order.patient.compute_age() or '—' }}</span></div>
-        <div class="row-item"><span class="label">Phone</span><span>{{ order.patient.phone or '—' }}</span></div>
+        <div class="row-item"><span class="label">Gender</span><span>{{ order.patient_display_gender or '—' }}</span></div>
+        <div class="row-item"><span class="label">Age</span><span>{{ order.patient_display_age or '—' }}</span></div>
+        <div class="row-item"><span class="label">Phone</span><span>{{ order.patient_display_phone or '—' }}</span></div>
       </div>
 
       <div class="info-section">
@@ -150,9 +166,9 @@
       <thead>
         <tr>
           <th>Test</th>
-          <th>Result</th>
-          <th>Unit</th>
           <th>Normal Range</th>
+          <th>Unit</th>
+          <th>Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
           <th>Flag</th>
         </tr>
       </thead>
@@ -176,9 +192,9 @@
               {% if flag == 'abnormal' %}{% set ns.abnormal_count = ns.abnormal_count + 1 %}{% endif %}
               <tr class="panel-child {% if flag == 'abnormal' %}abnormal-row{% endif %}">
                 <td>{{ child.test.name }}</td>
-                <td>{{ child.result_value or '—' }}</td>
-                <td class="text-muted">{{ child.test.unit or '—' }}</td>
                 <td class="text-muted">{{ rng(child.test, order) or '—' }}</td>
+                <td class="text-muted">{{ child.test.unit or '—' }}</td>
+                <td>{{ child.result_value or '—' }}</td>
                 <td>
                   {% if flag == 'normal' %}
                     <span class="badge bg-success">Normal</span>
@@ -197,9 +213,9 @@
             {% if flag == 'abnormal' %}{% set ns.abnormal_count = ns.abnormal_count + 1 %}{% endif %}
             <tr class="{% if flag == 'abnormal' %}abnormal-row{% endif %}">
               <td class="fw-semibold">{{ item.test.name }}</td>
-              <td>{{ item.result_value or '—' }}</td>
-              <td class="text-muted">{{ item.test.unit or '—' }}</td>
               <td class="text-muted">{{ rng(item.test, order) or '—' }}</td>
+              <td class="text-muted">{{ item.test.unit or '—' }}</td>
+              <td>{{ item.result_value or '—' }}</td>
               <td>
                 {% if flag == 'normal' %}
                   <span class="badge bg-success">Normal</span>

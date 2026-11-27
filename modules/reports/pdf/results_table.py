@@ -106,6 +106,446 @@ def _sanitize_para(html):
     s = re.sub(r'(?:<br\s*/?>\s*){3,}', '<br/>', s, flags=re.I)
     return s.strip()
 
+
+_PDF_NAMED_COLORS = {
+    'black': '#000000', 'white': '#ffffff', 'red': '#ff0000',
+    'green': '#008000', 'blue': '#0000ff', 'gray': '#808080',
+    'grey': '#808080', 'maroon': '#800000', 'navy': '#000080',
+    'teal': '#008080', 'olive': '#808000', 'purple': '#800080',
+    'orange': '#ffa500', 'yellow': '#ffff00', 'silver': '#c0c0c0',
+}
+
+
+def _norm_pdf_color(c):
+    """Normalise a CSS color to #rrggbb for ReportLab <font color>."""
+    c = (c or '').strip().strip('"\'')
+    if not c:
+        return None
+    if c.lower().startswith('rgb'):
+        nums = re.findall(r'[\d.]+', c)[:3]
+        if len(nums) == 3:
+            return '#%02x%02x%02x' % tuple(
+                max(0, min(255, int(round(float(n))))) for n in nums)
+        return None
+    if re.fullmatch(r'#[0-9a-fA-F]{3}', c):
+        return '#' + ''.join(ch * 2 for ch in c[1:])
+    if re.fullmatch(r'#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?', c):
+        return c[:7]
+    return _PDF_NAMED_COLORS.get(c.lower())
+
+
+def _pcr_clean_html(html):
+    """Convert TinyMCE-style HTML into ReportLab Paragraph-safe markup.
+
+    Keeps bold/italic/underline/strike, font colors and sizes, headings,
+    bulleted lists and simple tables so PCR text sections stay formatted
+    in the PDF instead of collapsing to flat text.
+    """
+    if not html:
+        return ''
+    h = str(html)
+
+    # Headings -> bold + larger font
+    def _head(m):
+        size = {1: 14, 2: 13, 3: 12}.get(len(m.group(1)), 11)
+        return f'<br/><b><font size="{size}">{m.group(2)}</font></b><br/>'
+    h = re.sub(r'<h([1-6])[^>]*>(.*?)</h\1>', _head, h, flags=re.I | re.S)
+
+    # Lists -> bullet lines
+    h = re.sub(r'<li[^>]*>', '\u2022 ', h, flags=re.I)
+    h = re.sub(r'</li\s*>', '<br/>', h, flags=re.I)
+    h = re.sub(r'</?(?:ul|ol)[^>]*>', '<br/>', h, flags=re.I)
+
+    # Tables -> 'cell | cell' rows
+    h = re.sub(r'</t[dh]\s*>', ' | ', h, flags=re.I)
+    h = re.sub(r'</tr\s*>', '<br/>', h, flags=re.I)
+    h = re.sub(r'</?(?:table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col)[^>]*>', '', h, flags=re.I)
+
+    # <span style="..."> -> ReportLab inline tags
+    def _span(m):
+        style = (m.group(1) or '').lower()
+        inner = m.group(2)
+        opens, closes = [], []
+        cm = re.search(r'color\s*:\s*([^;]+)', style)
+        if cm:
+            col = _norm_pdf_color(cm.group(1))
+            if col:
+                opens.append(f'<font color="{col}">')
+                closes.insert(0, '</font>')
+        fs = re.search(r'font-size\s*:\s*([\d.]+)\s*(px|pt|em|rem)?', style)
+        if fs:
+            unit = fs.group(2) or 'px'
+            pt = float(fs.group(1))
+            if unit in ('em', 'rem'):
+                pt *= 10
+            elif unit == 'px':
+                pt *= 0.75
+            if 6 <= pt <= 24:
+                opens.append(f'<font size="{pt:.0f}">')
+                closes.insert(0, '</font>')
+        fw = re.search(r'font-weight\s*:\s*([\w]+)', style)
+        if fw and (fw.group(1) in ('bold', 'bolder')
+                   or (fw.group(1).isdigit() and int(fw.group(1)) >= 600)):
+            opens.append('<b>')
+            closes.insert(0, '</b>')
+        fi = re.search(r'font-style\s*:\s*([\w]+)', style)
+        if fi and fi.group(1) in ('italic', 'oblique'):
+            opens.append('<i>')
+            closes.insert(0, '</i>')
+        td = re.search(r'text-decoration\s*:\s*([^;]+)', style)
+        if td:
+            dec = td.group(1)
+            if 'underline' in dec:
+                opens.append('<u>')
+                closes.insert(0, '</u>')
+            if 'line-through' in dec:
+                opens.append('<strike>')
+                closes.insert(0, '</strike>')
+        if not opens:
+            return inner
+        return ''.join(opens) + inner + ''.join(closes)
+
+    h = re.sub(r'<span[^>]*style\s*=\s*["\']([^"\']*)["\'][^>]*>(.*?)</span>',
+               _span, h, flags=re.I | re.S)
+    h = re.sub(r'<span[^>]*>(.*?)</span>', r'\1', h, flags=re.I | re.S)
+
+    # Semantic tags -> ReportLab tags
+    h = re.sub(r'<strong[^>]*>', '<b>', h, flags=re.I)
+    h = re.sub(r'</strong\s*>', '</b>', h, flags=re.I)
+    h = re.sub(r'<em[^>]*>', '<i>', h, flags=re.I)
+    h = re.sub(r'</em\s*>', '</i>', h, flags=re.I)
+
+    # Paragraphs / divs / breaks
+    h = re.sub(r'<br\s*/?>', '<br/>', h, flags=re.I)
+    h = re.sub(r'</(?:p|div)\s*>', '<br/><br/>', h, flags=re.I)
+    h = re.sub(r'<(?:p|div)[^>]*>', '', h, flags=re.I)
+
+    # ReportLab only knows a few font faces — drop face attributes
+    h = re.sub(r'\s*face\s*=\s*"[^"]*"', '', h, flags=re.I)
+    # Strip remaining unsupported tags, keep inner text
+    h = re.sub(r'<(?!/?(?:b|i|u|strike|super|sub|br|font)\b)[^>]+>', '', h, flags=re.I)
+
+    h = re.sub(r'&nbsp;', ' ', h)
+    h = re.sub(r'&ndash;', '\u2013', h)
+    h = re.sub(r'&mdash;', '\u2014', h)
+    h = re.sub(r'&amp;', '&', h)
+    h = re.sub(r'[ \t]+', ' ', h)
+    h = re.sub(r'(\s*<br/>\s*){3,}', '<br/><br/>', h)
+    h = re.sub(r'&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+)\b)', '&amp;', h)
+    return h.strip()
+
+
+# ============================================================
+# PCR rich-text -> ReportLab flowables
+# Splits TinyMCE HTML into block-level chunks so per-paragraph
+# alignment, indentation, spacing, line-height and tables survive.
+# ============================================================
+from html.parser import HTMLParser
+from html import escape as _html_escape
+
+
+class _PcrBlockParser(HTMLParser):
+    """Walk TinyMCE HTML and emit block-level chunks."""
+
+    SKIP = {'ul', 'ol', 'dl', 'dt', 'dd', 'thead', 'tbody', 'tfoot',
+            'caption', 'colgroup', 'col', 'script', 'style'}
+    TEXT_BLOCKS = {'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                   'li', 'blockquote', 'pre', 'section', 'article',
+                   'header', 'footer', 'address', 'figure', 'figcaption'}
+    TABLE_TAGS = {'table', 'tr', 'td', 'th'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.blocks = []
+        self._mode = 'flow'          # 'flow' | 'table'
+        self._table = None
+        self._row = None
+        self._cell = None            # {'tag':..., 'parts':[...]}
+        self._btag = None
+        self._battrs = None
+        self._parts = []
+
+    # ---------- internals ----------
+    def _emit_block(self):
+        if self._btag is not None:
+            self.blocks.append({
+                'kind': 'block', 'tag': self._btag,
+                'attrs': self._battrs or {},
+                'html': ''.join(self._parts),
+            })
+        self._btag = None
+        self._battrs = None
+        self._parts = []
+
+    def _start_block(self, tag, attrs):
+        if self._mode != 'flow':
+            return
+        self._emit_block()
+        self._btag = tag
+        self._battrs = dict(attrs)
+        self._parts = []
+
+    def _append(self, s):
+        if self._mode == 'table':
+            if self._cell is not None:
+                self._cell['parts'].append(s)
+        elif self._btag is not None:
+            self._parts.append(s)
+        else:
+            self._btag, self._battrs, self._parts = 'p', {}, [s]
+
+    def _append_data(self, s, escape=True):
+        if escape:
+            s = _html_escape(s, quote=False)
+        if self._mode == 'table':
+            if self._cell is not None:
+                self._cell['parts'].append(s)
+        elif self._btag is not None:
+            self._parts.append(s)
+        else:
+            self._btag, self._battrs, self._parts = 'p', {}, [s]
+
+    # ---------- parser callbacks ----------
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in self.SKIP:
+            return
+        if self._mode == 'table':
+            if tag == 'tr':
+                self._row = []
+            elif tag in ('td', 'th'):
+                self._cell = {'tag': tag, 'parts': []}
+            elif self._cell is not None:
+                raw = self.get_starttag_text()
+                if raw:
+                    self._cell['parts'].append(raw)
+            return
+        if tag == 'table':
+            self._emit_block()
+            self._mode = 'table'
+            self._table = {'rows': []}
+            self._row = None
+            self._cell = None
+            return
+        if tag == 'hr':
+            self._emit_block()
+            self.blocks.append({'kind': 'hr'})
+            return
+        if tag == 'br':
+            self._append('<br/>')
+            return
+        if tag in self.TEXT_BLOCKS:
+            self._start_block(tag, attrs)
+            return
+        raw = self.get_starttag_text()
+        if raw:
+            self._append(raw)
+
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in ('br', 'hr'):
+            self.handle_starttag(tag, attrs)
+        # other self-closing tags are ignored (img etc. can't render)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in self.SKIP:
+            return
+        if self._mode == 'table':
+            if tag in ('td', 'th') and self._cell is not None:
+                self._cell['html'] = ''.join(self._cell['parts'])
+                if self._row is not None:
+                    self._row.append(self._cell)
+                self._cell = None
+            elif tag == 'tr' and self._row is not None:
+                if self._table is not None:
+                    self._table['rows'].append(self._row)
+                self._row = None
+            elif tag == 'table':
+                if self._cell is not None and self._row is not None:
+                    self._cell['html'] = ''.join(self._cell['parts'])
+                    self._row.append(self._cell)
+                    self._cell = None
+                if self._row is not None and self._table is not None:
+                    self._table['rows'].append(self._row)
+                    self._row = None
+                self.blocks.append({'kind': 'table', 'table': self._table})
+                self._mode = 'flow'
+                self._table = None
+            return
+        if tag in self.TEXT_BLOCKS:
+            if self._btag == tag:
+                self._emit_block()
+            return
+        if tag in ('br', 'hr') or tag in self.TABLE_TAGS:
+            return
+        self._append('</%s>' % tag)
+
+    def handle_data(self, data):
+        self._append_data(data, escape=True)
+
+    def handle_entityref(self, name):
+        self._append_data('&%s;' % name, escape=False)
+
+    def handle_charref(self, name):
+        self._append_data('&#%s;' % name, escape=False)
+
+    def close(self):
+        super().close()
+        if self._mode == 'table':
+            if self._cell is not None and self._row is not None:
+                self._cell['html'] = ''.join(self._cell['parts'])
+                self._row.append(self._cell)
+                self._cell = None
+            if self._row is not None and self._table is not None:
+                self._table['rows'].append(self._row)
+                self._row = None
+            if self._table is not None:
+                self.blocks.append({'kind': 'table', 'table': self._table})
+            self._mode = 'flow'
+            self._table = None
+        self._emit_block()
+
+
+def _pcr_parse(html):
+    p = _PcrBlockParser()
+    try:
+        p.feed(html or '')
+        p.close()
+    except Exception:
+        return []
+    return p.blocks
+
+
+def _pcr_px(style, *names):
+    """Extract first matching px value from a style string -> points."""
+    for n in names:
+        m = re.search(n + r'\s*:\s*(-?[\d.]+)\s*px', style, re.I)
+        if m:
+            return float(m.group(1)) * 0.75
+    return None
+
+
+def _pcr_block_style(base, tag, attrs, idx):
+    """Clone base ParagraphStyle with block-level formatting from attrs."""
+    a = attrs or {}
+    style = a.get('style') or ''
+    kw = {}
+
+    m = re.search(r'text-align\s*:\s*(left|right|center|justify)', style, re.I)
+    if m:
+        kw['alignment'] = {'left': 0, 'center': 1, 'right': 2, 'justify': 4}[
+            m.group(1).lower()]
+
+    left = _pcr_px(style, 'padding-left', 'margin-left')
+    if left:
+        kw['leftIndent'] = left
+    before = _pcr_px(style, 'margin-top')
+    after = _pcr_px(style, 'margin-bottom')
+    if before is not None:
+        kw['spaceBefore'] = max(0.0, before)
+    if after is not None:
+        kw['spaceAfter'] = max(0.0, after)
+
+    lh = re.search(r'line-height\s*:\s*([\d.]+)', style, re.I)
+    if lh:
+        try:
+            kw['leading'] = float(lh.group(1)) * getattr(base, 'fontSize', 9)
+        except Exception:
+            pass
+
+    if tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+        kw['fontName'] = 'Helvetica-Bold'
+        kw['fontSize'] = getattr(base, 'fontSize', 9) * {
+            'h1': 1.35, 'h2': 1.22, 'h3': 1.12,
+            'h4': 1.05, 'h5': 1.0, 'h6': 1.0}[tag]
+    if tag == 'pre':
+        kw['fontName'] = 'Courier'
+    if tag == 'blockquote':
+        kw['leftIndent'] = kw.get('leftIndent', 0) + 8
+
+    if not kw:
+        return base
+    return ParagraphStyle('PcrBlk%d' % idx, parent=base, **kw)
+
+
+def _pcr_table_flowable(tbl, base_style):
+    """Build a ReportLab Table from parsed HTML table rows/cells."""
+    rows = (tbl or {}).get('rows') or []
+    grid = []
+    for row in rows:
+        r = []
+        for cell in row:
+            txt = _pcr_clean_html(cell.get('html', '')).strip()
+            r.append((cell.get('tag') == 'th', txt))
+        if r:
+            grid.append(r)
+    if not grid:
+        return None
+
+    ncols = max(len(r) for r in grid)
+    cell_bold = ParagraphStyle('PcrCellB', parent=base_style,
+                               fontName='Helvetica-Bold')
+    data = []
+    header_cmds = []
+    for ri, r in enumerate(grid):
+        cells = r + [(False, '')] * (ncols - len(r))
+        data.append([
+            Paragraph(txt if txt else ' ', cell_bold if hdr else base_style)
+            for hdr, txt in cells
+        ])
+        for ci, (hdr, _t) in enumerate(cells):
+            if hdr:
+                header_cmds.append(('BACKGROUND', (ci, ri), (ci, ri),
+                                    colors.HexColor('#dee2e6')))
+
+    width = 170 * mm
+    t = Table(data, colWidths=[width / ncols] * ncols, repeatRows=1)
+    t.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('LEFTPADDING', (0, 0), (-1, -1), 3),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+    ] + header_cmds))
+    return t
+
+
+def _pcr_flowables(html, base_style):
+    """Convert PCR section HTML into ReportLab flowables preserving
+    block-level formatting (alignment, indent, spacing, line-height,
+    headings, lists, tables, rules)."""
+    out = []
+    blocks = _pcr_parse(html)
+    if not blocks:
+        cleaned = _pcr_clean_html(html)
+        if cleaned:
+            out.append(Paragraph(cleaned, base_style))
+        return out
+    for i, b in enumerate(blocks):
+        kind = b.get('kind')
+        if kind == 'hr':
+            out.append(HRFlowable(width='100%', thickness=0.6,
+                                  color=colors.HexColor('#adb5bd'),
+                                  spaceBefore=2 * mm, spaceAfter=2 * mm))
+        elif kind == 'table':
+            t = _pcr_table_flowable(b.get('table'), base_style)
+            if t is not None:
+                out.append(t)
+        elif kind == 'block':
+            inner = _pcr_clean_html(b.get('html', '')).strip()
+            if not inner:
+                continue
+            if b.get('tag') == 'pre':
+                inner = re.sub(r'\n', '<br/>', inner)
+            prefix = '\u2022  ' if b.get('tag') == 'li' else ''
+            st = _pcr_block_style(base_style, b.get('tag'),
+                                  b.get('attrs'), i)
+            out.append(Paragraph(prefix + inner, st))
+    return out
+
+
 def _flag_result(normal_range, result_value):
     """Return 'normal' | 'abnormal' | 'unknown'."""
     try:
@@ -115,11 +555,12 @@ def _flag_result(normal_range, result_value):
         return 'unknown'
 
 
-def _collect_histopath(bucket, item, order):
+def _collect_histopath(bucket, item, order, width=None):
     """Render a histopathology / cytology narrative block into bucket."""
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
     from reportlab.platypus import Paragraph, Table, TableStyle, Spacer
     from ._shared_style import resolve_section_titles
 
@@ -144,16 +585,16 @@ def _collect_histopath(bucket, item, order):
         return
 
     title_style = ParagraphStyle('HpTitle', parent=styles['Normal'],
-                                 fontSize=12, fontName='Helvetica-Bold',
-                                 textColor=colors.black)
+                                 fontSize=13, fontName='Helvetica-Bold',
+                                 textColor=colors.black, alignment=TA_CENTER)
     spec_style = ParagraphStyle('HpSpec', parent=styles['Normal'],
-                                fontSize=10, fontName='Helvetica-Bold',
+                                fontSize=11, fontName='Helvetica-Bold',
                                 textColor=colors.black)
     lbl_style = ParagraphStyle('HpLbl', parent=styles['Normal'],
-                               fontSize=9, fontName='Helvetica-Bold',
+                               fontSize=10, fontName='Helvetica-Bold',
                                textColor=colors.black)
     body_style = ParagraphStyle('HpBody', parent=styles['Normal'],
-                                fontSize=10, leading=14)
+                                fontSize=11, leading=15)
 
     def _clean(html):
         if not html:
@@ -180,24 +621,40 @@ def _collect_histopath(bucket, item, order):
         h = _re.sub(r'</?font[^>]*>', '', h, flags=_re.I)
         return h
 
-    bucket.append(Spacer(1, 3 * mm))
+    bucket.append(Spacer(1, 1 * mm))
+
+    _W = width if width else (170 * mm)
+
+    def _fmt_dt(dt):
+        from .base import _fmt_dt_pretty
+        return _fmt_dt_pretty(dt) or '-'
 
     _titles = resolve_section_titles(item.test, default_label='')
-    for _t in _titles:
-        _hdr = Table([[Paragraph(_t, title_style)]], colWidths=[170 * mm])
-        _hdr.setStyle(TableStyle([
-            ('LINEABOVE', (0, 0), (-1, -1), 1.2, colors.black),
-            ('LINEBELOW', (0, 0), (-1, -1), 1.2, colors.black),
-            ('LEFTPADDING', (0, 0), (-1, -1), 0),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-            ('ROUNDEDCORNERS', [6, 6, 6, 6]),
-        ]))
-        bucket.append(_hdr)
-        bucket.append(Spacer(1, 3 * mm))
+    _title_txt = '<br/>'.join(_titles)
+    _hdr_style = ParagraphStyle('HpHdr', parent=styles['Normal'],
+                                fontSize=12, fontName='Helvetica-Bold',
+                                textColor=colors.black, alignment=1)
+    _dt_para = Paragraph(
+        f'<b>Collection Date:</b> {_fmt_dt(getattr(order, "created_at", None))}<br/>'
+        f'<b>Reporting Date:</b> {_fmt_dt(getattr(order, "reported_at", None))}',
+        ParagraphStyle('HpDt', parent=styles['Normal'], alignment=2,
+                       fontSize=7, leading=9))
+    from ._shared_style import centered_title_col_widths as _ctw
+    _hdr_tbl = Table(
+        [['', Paragraph(_title_txt, _hdr_style) if _titles else '', _dt_para]],
+        colWidths=_ctw(_title_txt, _W))
+    _hdr_tbl.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.6, colors.HexColor('#adb5bd')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    bucket.append(_hdr_tbl)
+    bucket.append(Spacer(1, 1 * mm))
 
-    _name_tbl = Table([[Paragraph(item.test.name, spec_style)]], colWidths=[170 * mm])
+    _name_tbl = Table([[Paragraph(item.test.name, spec_style)]], colWidths=[_W])
     _name_tbl.setStyle(TableStyle([
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
@@ -208,51 +665,123 @@ def _collect_histopath(bucket, item, order):
     bucket.append(_name_tbl)
     bucket.append(Spacer(1, 2 * mm))
 
-    rows = []
-    if getattr(r, 'biopsy_no', None):
-        rows.append([Paragraph('Biopsy/Cytology No:', lbl_style),
-                     Paragraph(str(r.biopsy_no), body_style)])
-    if getattr(r, 'clinical_history_html', None):
-        rows.append([Paragraph('Clinical History / Pre Op Dx:', lbl_style),
-                     Paragraph(_clean(r.clinical_history_html), body_style)])
-    if getattr(r, 'histopath_specimen_html', None):
-        rows.append([Paragraph('Specimen:', lbl_style),
-                     Paragraph(_clean(r.histopath_specimen_html), body_style)])
-    if getattr(r, 'gross_html', None):
-        rows.append([Paragraph('Gross:', lbl_style),
-                     Paragraph(_clean(r.gross_html), body_style)])
-    if getattr(r, 'microscopic_html', None):
-        rows.append([Paragraph('Microscopic Examination:', lbl_style),
-                     Paragraph(_clean(r.microscopic_html), body_style)])
-    if getattr(r, 'immuno_stains_html', None):
-        rows.append([Paragraph('Immuno-Stains:', lbl_style),
-                     Paragraph(_clean(r.immuno_stains_html), body_style)])
-    if getattr(r, 'final_diagnosis_html', None):
-        rows.append([Paragraph('Final Diagnosis / Opinion:', lbl_style),
-                     Paragraph(_clean(r.final_diagnosis_html), body_style)])
-    if getattr(r, 'comments_html', None):
-        rows.append([Paragraph('Comments:', lbl_style),
-                     Paragraph(_clean(r.comments_html), body_style)])
-    if getattr(r, 'notes', None):
-        rows.append([Paragraph('Notes:', lbl_style),
-                     Paragraph(_clean(r.notes), body_style)])
-
-    if rows:
-        t = Table(rows, colWidths=[45 * mm, 125 * mm])
-        t.setStyle(TableStyle([
+    # Each finding field gets its own full-width rounded box, styled like the
+    # Routine Microbiology report rows (bold label left, value right).
+    def _field_box(label, html, highlight=False):
+        if highlight:
+            border_color = colors.HexColor('#bfdbfe')
+            bg_color = colors.HexColor('#eff6ff')
+        else:
+            border_color = colors.HexColor('#adb5bd')
+            bg_color = colors.white
+        bt = Table(
+            [[Paragraph(label.upper() + ':', lbl_style),
+              Paragraph(_clean(html) if html else '', body_style)]],
+            colWidths=[_W * 40 / 170, _W * 130 / 170])
+        bt.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('BOX', (0, 0), (-1, -1), 1.0, colors.black),
-            ('INNERGRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#adb5bd')),
-            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('LEFTPADDING', (0, 0), (0, -1), 8),
+            ('LEFTPADDING', (1, 0), (1, -1), 6),
             ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-            ('TOPPADDING', (0, 0), (-1, -1), 8),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('BOX', (0, 0), (-1, -1), 0.5, border_color),
+            ('ROUNDEDCORNERS', [3, 3, 3, 3]),
             ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f8f9fa')),
-            ('ROUNDEDCORNERS', [8, 8, 8, 8]),
+            ('BACKGROUND', (1, 0), (1, -1), bg_color),
         ]))
-        bucket.append(t)
+        return bt
 
-    bucket.append(Spacer(1, 3 * mm))
+    _fields = [
+        ('Biopsy/Cytology No', getattr(r, 'biopsy_no', None), False),
+        ('Clinical History / Pre Op Dx', getattr(r, 'clinical_history_html', None), False),
+        ('Specimen', getattr(r, 'histopath_specimen_html', None), False),
+        ('Gross', getattr(r, 'gross_html', None), False),
+        ('Microscopic Examination', getattr(r, 'microscopic_html', None), False),
+        ('Immuno-Stains', getattr(r, 'immuno_stains_html', None), False),
+        ('Final Diagnosis / Opinion', getattr(r, 'final_diagnosis_html', None), True),
+        ('Comments', getattr(r, 'comments_html', None), False),
+        ('Notes', getattr(r, 'notes', None), False),
+    ]
+    for _lbl_txt, _val, _hl in _fields:
+        if _val:
+            bucket.append(_field_box(_lbl_txt, _val, highlight=_hl))
+            bucket.append(Spacer(1, 1.2 * mm))
+
+    bucket.append(Spacer(1, 2 * mm))
+
+
+_QUALITATIVE_TERMS = {
+    'negative', 'positive', 'reactive', 'non reactive', 'nonreactive',
+    'detected', 'not detected', 'borderline', 'equivocal',
+    'indeterminate', 'invalid', 'weak positive', 'weak negative',
+    'weakly positive', 'weakly negative', 'weakly reactive',
+    'weakly non reactive', 'weakly nonreactive',
+    'negative positive', 'positive negative',
+}
+_NON_TABULAR_FORMATS = {
+    'pcr', 'pcr_quant', 'molecular', 'culture', 'culture_sensitivity',
+    'histopath', 'histopathology', 'histo', 'microscopy',
+}
+
+
+def _qualitative_norm(value):
+    return re.sub(
+        r'\s+', ' ',
+        re.sub(r'[^a-z0-9]+', ' ', str(value or '').lower())
+    ).strip()
+
+
+def _is_qualitative_value(value):
+    norm = _qualitative_norm(value)
+    if not norm:
+        return False
+    if norm in _QUALITATIVE_TERMS:
+        return True
+    parts = [p for p in re.split(r'[/,;|]+', str(value or '')) if p.strip()]
+    return bool(parts) and all(
+        _qualitative_norm(part) in _QUALITATIVE_TERMS for part in parts
+    )
+
+
+def _emptyish_report_value(value):
+    if value is None:
+        return True
+    s = str(value).strip()
+    if not s or s.lower() in {'-', '—', '–', '―', 'n/a', 'na', 'none'}:
+        return True
+    return _is_qualitative_value(s)
+
+
+def _is_qualitative_panel(item, order):
+    """True when every rendered child looks like a qualitative result."""
+    panel_test = getattr(item, 'test', None)
+    panel_fmt = (getattr(panel_test, 'result_format', '') or '').lower()
+    if panel_fmt in _NON_TABULAR_FORMATS:
+        return False
+
+    rows = [c for c in _sorted_children(item) if getattr(c, 'test', None)]
+    if not rows:
+        return False
+
+    for child in rows:
+        test = child.test
+        fmt = (getattr(test, 'result_format', '') or '').lower()
+        if fmt in _NON_TABULAR_FORMATS:
+            return False
+        if fmt == 'qualitative' or _is_qualitative_value(
+                getattr(child, 'result_value', None)):
+            continue
+        try:
+            range_text = _rrfo(test, order)
+        except Exception:
+            range_text = '-'
+        if (_emptyish_report_value(getattr(test, 'unit', None))
+                and _emptyish_report_value(range_text)):
+            continue
+        return False
+    return True
+
 
 def _results_table(order, previous_map=None, date_labels=None, items_override=None, content_width=None):
     """Results table with panel grouping + previous results columns.
@@ -270,56 +799,74 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         _only = items_override[0]
         _fmt = (_only.test.result_format or '').lower()
         if _fmt in ('pcr', 'molecular', 'pcr_quant'):
-            return _pcr_section(_only, order)
+            return _pcr_section(_only, order, content_width)
 
     lab = _get_lab()
     primary = _hex(lab['primary_color'])
 
     styles = getSampleStyleSheet()
     header_style = ParagraphStyle(
-        'Hdr', parent=styles['Normal'], fontSize=8.5,
+        'Hdr', parent=styles['Normal'], fontSize=9.5,
         textColor=colors.white, fontName='Helvetica-Bold',
     )
-    cell_style = ParagraphStyle('Cell', parent=styles['Normal'], fontSize=8.5)
+    cell_style = ParagraphStyle('Cell', parent=styles['Normal'], fontSize=9.5)
     cell_bold = ParagraphStyle(
-        'CellBold', parent=styles['Normal'], fontSize=8.5, fontName='Helvetica-Bold',
+        'CellBold', parent=styles['Normal'], fontSize=9.5, fontName='Helvetica-Bold',
     )
     cell_prev = ParagraphStyle(
-        'CellPrev', parent=styles['Normal'], fontSize=8.5,
+        'CellPrev', parent=styles['Normal'], fontSize=9.5, alignment=1,
         textColor=colors.HexColor('#6c757d'),
     )
+    cell_ctr = ParagraphStyle(
+        'CellCtr', parent=styles['Normal'], fontSize=9.5, alignment=1,
+    )
+
+    def _range_cell(range_text, result_value=None):
+        return Paragraph(_sanitize_para(range_text or '-') or '-', cell_ctr)
+
     panel_header_style = ParagraphStyle(
-        'PanelHdr', parent=styles['Normal'], fontSize=9,
+        'PanelHdr', parent=styles['Normal'], fontSize=10,
         fontName='Helvetica-Bold', textColor=colors.HexColor('#1e40af'),
     )
     notes_style = ParagraphStyle(
-        'RangeNotes', parent=styles['Normal'], fontSize=7.5,
+        'RangeNotes', parent=styles['Normal'], fontSize=8.5,
         textColor=colors.HexColor('#495057'), leftIndent=10, spaceBefore=2,
     )
     panel_sub_style = ParagraphStyle(
-        'PanelSub', parent=styles['Normal'], fontSize=8.5,
+        'PanelSub', parent=styles['Normal'], fontSize=9.5,
         textColor=colors.HexColor('#212529'), leftIndent=10,
     )
     section_header_style = ParagraphStyle(
-        'SectionHdr', parent=styles['Normal'], fontSize=10,
+        'SectionHdr', parent=styles['Normal'], fontSize=11,
         fontName='Helvetica-Bold', textColor=colors.black,
     )
     col_header_style = ParagraphStyle(
-        'ColHdr', parent=styles['Normal'], fontSize=8.5,
-        fontName='Helvetica-Bold', textColor=colors.black,
+        'ColHdr', parent=styles['Normal'], fontSize=9.5,
+        fontName='Helvetica-Bold', textColor=colors.black, alignment=1,
+    )
+    col_header_style_left = ParagraphStyle(
+        'ColHdrL', parent=styles['Normal'], fontSize=9.5,
+        fontName='Helvetica-Bold', textColor=colors.black, alignment=0,
     )
 
     # Header row (used only if no categories exist)
     def fmt_date(d):
+        from .base import _fmt_dt as _tz_fmt
         try:
-            return d.strftime('%d-%b-%y')
+            return _tz_fmt(d, '%d-%b-%y')
         except Exception:
             return '-'
+
+    def _res_colhdr(date_str):
+        # Two-line header: RESULT on top, date underneath in smaller type.
+        return f'RESULT<br/><font size="7">{date_str}</font>'
+
+    _cur_date_lbl = fmt_date(order.created_at) if order.created_at else '-'
 
 
     header_cells = [
         Paragraph('Test', header_style),
-        Paragraph(order.created_at.strftime('%d-%b-%y') if order.created_at else 'Result', header_style),
+        Paragraph(fmt_date(order.created_at) if order.created_at else 'Result', header_style),
         Paragraph('Unit', header_style),
         Paragraph('Normal Range', header_style),
     ]
@@ -334,6 +881,9 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     abnormal_rows = []
     critical_rows = []
     row_idx = 0
+    _qual_rows = set()
+    _qual_span_rows = set()
+    _panel_rows = set()
 
     def prev_values_for(name):
         priors = previous_map.get((name or '').lower(), [])
@@ -395,18 +945,19 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             from reportlab.lib.units import mm
             st = getSampleStyleSheet()
             hdr = ParagraphStyle('CultHdr', parent=st['Normal'],
-                                 fontSize=10, fontName='Helvetica-Bold',
+                                 fontSize=11, fontName='Helvetica-Bold',
                                  textColor=colors.white)
-            pending = ParagraphStyle('CultP', parent=st['Normal'], fontSize=9)
+            pending = ParagraphStyle('CultP', parent=st['Normal'], fontSize=10)
+            _pw = content_width if content_width else (170 * mm)
             tbl = Table(
                 [[Paragraph('CULTURE & SENSITIVITY', hdr)],
                  [Paragraph(f'<b>{item.test.name}</b> — results pending.', pending)]],
-                colWidths=[170 * mm]
+                colWidths=[_pw]
             )
             tbl.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e40af')),
                 ('BACKGROUND', (0, 1), (-1, 1), colors.white),
-                ('BOX', (0, 0), (-1, -1), 1.0, colors.black),
+                ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
                 ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cccccc')),
                 ('LEFTPADDING', (0, 0), (-1, -1), 6),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 6),
@@ -417,7 +968,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             bucket.append(Spacer(1, 4 * mm))
             return
         try:
-            for f in _culture_flowables(item, r, ab_rows):
+            for f in _culture_flowables(item, r, ab_rows, content_width, order):
                 bucket.append(f)
         except Exception as e:
             print(f'[culture_table] failed: {e}')
@@ -456,39 +1007,17 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     methodology, suggestion, comments]):
             return
 
-        def _clean(html):
-            if not html:
-                return ''
-            h = str(html)
-            h = re.sub(r'<br\s*/?>', '<br/>', h, flags=re.I)
-            h = re.sub(r'</p\s*>', '<br/><br/>', h, flags=re.I)
-            h = re.sub(r'<p[^>]*>', '', h, flags=re.I)
-            h = re.sub(r'</?(div|span)[^>]*>', '', h, flags=re.I)
-            h = re.sub(r'<strong[^>]*>', '<b>', h, flags=re.I)
-            h = re.sub(r'</strong\s*>', '</b>', h, flags=re.I)
-            h = re.sub(r'<em[^>]*>', '<i>', h, flags=re.I)
-            h = re.sub(r'</em\s*>', '</i>', h, flags=re.I)
-            h = re.sub(r'<(?!/?(b|i|u|br|font|super|sub)\b)[^>]+>', '', h, flags=re.I)
-            h = re.sub(r'&nbsp;', ' ', h)
-            h = re.sub(r'&ndash;', '\u2013', h)
-            h = re.sub(r'&mdash;', '\u2014', h)
-            h = re.sub(r'&amp;', '&', h)
-            h = re.sub(r'[ \t]+', ' ', h)
-            h = re.sub(r'(\s*<br/>\s*){3,}', '<br/><br/>', h)
-            h = re.sub(r'&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+)\b)', '&amp;', h)
-            return h.strip()
-
         body_style = ParagraphStyle('PcrBody', parent=styles['Normal'],
-                                    fontSize=7, leading=9)
+                                    fontSize=8, leading=10)
         head_style = ParagraphStyle('PcrHead', parent=styles['Normal'],
-                                    fontSize=8, fontName='Helvetica-Bold')
+                                    fontSize=9, fontName='Helvetica-Bold')
 
         # --- MOLECULAR REPORT heading + test name ---
         mol_hdr_style = ParagraphStyle('MolHdr', parent=styles['Normal'],
-                                       fontSize=10, fontName='Helvetica-Bold',
+                                       fontSize=11, fontName='Helvetica-Bold',
                                        textColor=colors.black)
         test_name_style = ParagraphStyle('MolTestName', parent=styles['Normal'],
-                                         fontSize=9, fontName='Helvetica-Bold',
+                                         fontSize=10, fontName='Helvetica-Bold',
                                          textColor=colors.black)
 
         bucket.append(Spacer(1, 3 * mm))
@@ -499,8 +1028,8 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             _mol_hdr_tbl = Table([[Paragraph(_mt, mol_hdr_style)]],
                                  colWidths=[170 * mm])
             _mol_hdr_tbl.setStyle(TableStyle([
-                ('LINEABOVE', (0, 0), (-1, 0), 1.2, colors.black),
-                ('LINEBELOW', (0, 0), (-1, 0), 1.2, colors.black),
+                ('LINEABOVE', (0, 0), (-1, 0), 1.2, primary),
+                ('LINEBELOW', (0, 0), (-1, 0), 1.2, primary),
                 ('LEFTPADDING', (0, 0), (-1, -1), 0),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 0),
                 ('TOPPADDING', (0, 0), (-1, -1), 3),
@@ -522,13 +1051,13 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             ('Methodologies', methodology),
                             ('Suggestions', suggestion),
                             ('Comments', comments)]:
-            cleaned = _clean(body)
-            if cleaned:
+            fl = _pcr_flowables(body, body_style)
+            if fl:
                 bucket.append(Spacer(1, 2 * mm))
                 bucket.append(HRFlowable(width='100%', thickness=0.4,
                                          color=colors.HexColor('#adb5bd')))
                 bucket.append(Paragraph(f'<u><b>{label}:</b></u>', head_style))
-                bucket.append(Paragraph(cleaned, body_style))
+                bucket.extend(fl)
 
     _iter_items = items_override if items_override is not None else order.top_level_items
 
@@ -566,6 +1095,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     _section_hdr_row_indices = []
     _colhdr_rows = []
     _needs_colhdr = False  # default; will flip on for the first section
+    _hdr_titles = []
 
     _with_headers = list(_with_headers)
     for item in _with_headers:
@@ -587,39 +1117,28 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             # Section title row — skip MOLECULAR (handled inside PCR blocks)
             _is_molecular_section = (item.name or '').strip().upper() == 'MOLECULAR'
             if not _is_molecular_section:
-                _first_section_done = True
-                
-                # Add large white gap before a new Category Report (e.g., ROUTINE HEMATOLOGY)
-                _gap = [Paragraph('', cell_style)] * (4 + n_prev)
-                data.append(_gap)
                 _mode = (item.report_name_mode or 'C').upper()
                 _rn = (item.report_name or '').strip()
                 _dept = (item.name or '').strip()
                 _dept_title = (_dept.upper() + ' REPORT') if _dept else ''
 
-                def _append_hdr(txt, style):
-                    _row = [Paragraph(txt, style)]
-                    _row += [Paragraph('', cell_style)] * (3 + n_prev)
-                    data.append(_row)
-
-                if _mode == 'D':
-                    pass  # nothing
-                elif _mode == 'A' and _rn:
-                    _append_hdr(_rn.upper(), section_header_style)
+                # Section titles now live only in the outer report header —
+                # collect them there instead of printing a banner row inside
+                # the table, so panel rows become the first rows.
+                _sec_texts = []
+                if _mode == 'A' and _rn:
+                    _sec_texts = [_rn.upper()]
                 elif _mode == 'B' and _dept_title:
-                    _append_hdr(_dept_title, section_header_style)
+                    _sec_texts = [_dept_title]
                 elif _mode == 'C':
-                    if _rn:
-                        _append_hdr(_rn.upper(), section_header_style)
-                    if _dept_title:
-                        _append_hdr(_dept_title, cell_style)
-                else:
-                    if _dept_title:
-                        _append_hdr(_dept_title, section_header_style)
-                _section_header_rows.append(row_idx)
-                row_idx += 1
+                    _sec_texts = ([_rn.upper()] if _rn else []) + ([_dept_title] if _dept_title else [])
+                elif _mode != 'D' and _dept_title:
+                    _sec_texts = [_dept_title]
+                for _stx in _sec_texts:
+                    if _stx not in _hdr_titles:
+                        _hdr_titles.append(_stx)
 
-            # Do NOT print column headers here. Wait for the first item to print them
+                # Do NOT print column headers here. Wait for the first item to print them
             # so that panels can print their own name above the columns.
             _needs_colhdr = True
             continue
@@ -645,28 +1164,49 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             _last_test_id = item.test.id
 
 
-            panel_cells = [
-                Paragraph('> ' + item.test.name, panel_header_style),
-                Paragraph('', cell_style),
-                Paragraph('', cell_style),
-                Paragraph('', cell_style),
-            ]
-            panel_cells += [Paragraph('', cell_style)] * n_prev
+            _panel_qual = _is_qualitative_panel(item, order)
+            if _panel_qual:
+                panel_cells = [
+                    Paragraph('> ' + item.test.name, panel_header_style),
+                    Paragraph('', cell_style),
+                ]
+            else:
+                panel_cells = [
+                    Paragraph('> ' + item.test.name, panel_header_style),
+                    Paragraph('', cell_style),
+                    Paragraph('', cell_style),
+                    Paragraph('', cell_style),
+                ]
+                panel_cells += [Paragraph('', cell_style)] * n_prev
             data.append(panel_cells)
+            _panel_row = row_idx
             row_idx += 1
+            if _panel_qual:
+                _qual_rows.add(_panel_row)
+                _qual_span_rows.add(_panel_row)
+            else:
+                _panel_rows.add(_panel_row)
 
             # Print column headers right below the panel name
             if '_needs_colhdr' in dir() and _needs_colhdr:
-                _colhdr = [
-                    Paragraph('TEST', col_header_style),
-                    Paragraph('RESULT', col_header_style),
-                    Paragraph('UNIT', col_header_style),
-                    Paragraph('REFERENCE RANGE', col_header_style),
-                ]
-                for _d in date_labels:
-                    _colhdr.append(Paragraph(fmt_date(_d), col_header_style))
+                if _panel_qual:
+                    _colhdr = [
+                        Paragraph('TEST', col_header_style_left),
+                        Paragraph(_res_colhdr(_cur_date_lbl), col_header_style),
+                    ]
+                else:
+                    _colhdr = [
+                        Paragraph('TEST', col_header_style_left),
+                        Paragraph('REFERENCE RANGE', col_header_style),
+                        Paragraph('UNIT', col_header_style),
+                        Paragraph(_res_colhdr(_cur_date_lbl), col_header_style),
+                    ]
+                    for _d in date_labels:
+                        _colhdr.append(Paragraph(_res_colhdr(fmt_date(_d)), col_header_style))
                 data.append(_colhdr)
                 _colhdr_rows.append(row_idx)
+                if _panel_qual:
+                    _qual_rows.add(row_idx)
                 row_idx += 1
                 _needs_colhdr = False
 
@@ -680,17 +1220,23 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _ordered_sections.append(_sec)
 
             section_hdr_style = ParagraphStyle(
-                'PanelSectionHdr', parent=styles['Normal'], fontSize=8.5,
+                'PanelSectionHdr', parent=styles['Normal'], fontSize=9.5,
                 fontName='Helvetica-Bold', textColor=colors.HexColor('#212529'),
             )
 
             for _sec in _ordered_sections:
                 # Emit section header row (spans all columns)
                 if _sec:
-                    _sh = [Paragraph(_sec, section_hdr_style)]
-                    _sh += [Paragraph('', cell_style)] * (3 + n_prev)
+                    if _panel_qual:
+                        _sh = [Paragraph(_sec, section_hdr_style), Paragraph('', cell_style)]
+                    else:
+                        _sh = [Paragraph(_sec, section_hdr_style)]
+                        _sh += [Paragraph('', cell_style)] * (3 + n_prev)
                     data.append(_sh)
                     _section_hdr_row_indices.append(row_idx)
+                    if _panel_qual:
+                        _qual_rows.add(row_idx)
+                        _qual_span_rows.add(row_idx)
                     row_idx += 1
 
                 for child in [c for c in _sorted_children(item)
@@ -702,15 +1248,23 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             critical_rows.append(row_idx)
 
                     child_is_pcr = (child.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
-                    row = [
-                        Paragraph(child.test.name, panel_sub_style),
-                        Paragraph('' if child_is_pcr else (child.result_value or '-'), cell_style),
-                        Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_style),
-                        Paragraph('' if child_is_pcr else _sanitize_para(_rrfo(child.test, order) or '-'), cell_style),
-                    ]
-                    for pv in prev_values_for(child.test.name):
-                        row.append(Paragraph(pv or '-', cell_prev))
+                    if _panel_qual:
+                        row = [
+                            Paragraph(child.test.name, panel_sub_style),
+                            Paragraph('' if child_is_pcr else (child.result_value or '-'), cell_ctr),
+                        ]
+                    else:
+                        row = [
+                            Paragraph(child.test.name, panel_sub_style),
+                            Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.result_value),
+                            Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_ctr),
+                            Paragraph('' if child_is_pcr else (child.result_value or '-'), cell_ctr),
+                        ]
+                        for pv in prev_values_for(child.test.name):
+                            row.append(Paragraph(pv or '-', cell_prev))
                     data.append(row)
+                    if _panel_qual:
+                        _qual_rows.add(row_idx)
                     row_idx += 1
                     _collect_note(notes_flowables, child.test, order)
                     _child_fmt = (child.test.result_format or '').lower() if child.test else ''
@@ -734,7 +1288,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             elif is_pcr:
                 _collect_pcr_details(notes_flowables, item, order)
             elif is_histopath:
-                _collect_histopath(notes_flowables, item, order)
+                _collect_histopath(notes_flowables, item, order, content_width)
             else:
                 # Spacing row between different tests
                 if _last_test_id is not None and _last_test_id != item.test.id:
@@ -755,13 +1309,13 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 # Print column headers right before the first flat test row
                 if '_needs_colhdr' in dir() and _needs_colhdr:
                     _colhdr = [
-                        Paragraph('TEST', col_header_style),
-                        Paragraph('RESULT', col_header_style),
-                        Paragraph('UNIT', col_header_style),
+                        Paragraph('TEST', col_header_style_left),
                         Paragraph('REFERENCE RANGE', col_header_style),
+                        Paragraph('UNIT', col_header_style),
+                        Paragraph(_res_colhdr(_cur_date_lbl), col_header_style),
                     ]
                     for _d in date_labels:
-                        _colhdr.append(Paragraph(fmt_date(_d), col_header_style))
+                        _colhdr.append(Paragraph(_res_colhdr(fmt_date(_d)), col_header_style))
                     data.append(_colhdr)
                     _colhdr_rows.append(row_idx)
                     row_idx += 1
@@ -769,9 +1323,9 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
                 row = [
                     Paragraph(item.test.name, cell_bold),
-                    Paragraph(item.result_value or '-', cell_style),
-                    Paragraph(item.test.unit or '-', cell_style),
-                    Paragraph(_rrfo(item.test, order) or '-', cell_style),
+                    _range_cell(_rrfo(item.test, order), item.result_value),
+                    Paragraph(item.test.unit or '-', cell_ctr),
+                    Paragraph(item.result_value or '-', cell_ctr),
                 ]
                 for pv in prev_values_for(item.test.name):
                     row.append(Paragraph(pv or '-', cell_prev))
@@ -782,28 +1336,48 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     # Column widths — scale to fill the available content width.
     # Fallback to A4 content width (170mm) if not supplied.
     _avail = content_width if content_width else (170 * mm)
-    if n_prev > 0:
-        # TEST | RESULT | UNIT | REFERENCE | prev1 | prev2 | ...
-        # Base 4 columns take 75% of width, prev columns share remaining 25%.
-        _base = _avail * 0.75
-        _prev_total = _avail * 0.25
-        _prev_w = _prev_total / max(n_prev, 1)
-        # Split base 75% into TEST(40%) RESULT(20%) UNIT(15%) REF(25%)
-        col_widths = [
-            _base * 0.40,
-            _base * 0.20,
-            _base * 0.15,
-            _base * 0.25,
-        ]
-        col_widths += [_prev_w] * n_prev
-    else:
-        # TEST(40%) RESULT(20%) UNIT(15%) REF(25%) = 100% of content width
-        col_widths = [
-            _avail * 0.40,
-            _avail * 0.20,
-            _avail * 0.15,
-            _avail * 0.25,
-        ]
+    # TEST | REF RANGE | UNIT | RESULT | prev1 | prev2 | ...
+    # TEST is pinned at 25% of the FULL width; every other column
+    # (REF RANGE, UNIT, RESULT, and each dated prev column) shares
+    # the remaining 75% equally.
+    _test_w = _avail * 0.25
+    _col = (_avail - _test_w) / (3 + n_prev)
+    col_widths = [_test_w] + [_col] * (3 + n_prev)
+    _qual_col_widths = [_avail * 0.62, _avail * 0.38]
+
+    # PCR-style header row above the routine table: section titles left,
+    # Collection/Reporting dates stacked right. Prepended on every return path.
+    _hdr_pre = []
+    if _hdr_titles:
+        _w = content_width if content_width else (170 * mm)
+        _gs = getSampleStyleSheet()
+
+        def _fmt_dt(dt):
+            from .base import _fmt_dt_pretty
+            return _fmt_dt_pretty(dt) or '-'
+
+        _title_txt = '<br/>'.join(dict.fromkeys(_hdr_titles))
+        _hdr_left = Paragraph(_title_txt,
+                              ParagraphStyle('RptHdrL', parent=_gs['Normal'],
+                                             fontSize=12, fontName='Helvetica-Bold',
+                                             textColor=colors.black, alignment=1))
+        _hdr_right = Paragraph(
+            f'<b>Collection Date:</b> {_fmt_dt(getattr(order, "created_at", None))}<br/>'
+            f'<b>Reporting Date:</b> {_fmt_dt(getattr(order, "reported_at", None))}',
+            ParagraphStyle('RptHdrD', parent=_gs['Normal'], alignment=2,
+                           fontSize=7, leading=9))
+        from ._shared_style import centered_title_col_widths as _ctw
+        _hdr_tbl = Table([['', _hdr_left, _hdr_right]],
+                         colWidths=_ctw(_title_txt, _w))
+        _hdr_tbl.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LINEBELOW', (0, 0), (-1, -1), 0.6, colors.HexColor('#adb5bd')),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 1),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]))
+        _hdr_pre = [_hdr_tbl, Spacer(1, 1 * mm)]
 
     if len(data) <= 1:
         empty = Table([['']], colWidths=[1])
@@ -815,7 +1389,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         ]))
         # For culture / PCR tests, data[] is empty but notes_flowables holds the report body.
         # Return an empty table + those flowables so the caller renders them.
-        return empty, notes_flowables, len(abnormal_rows), len(critical_rows)
+        return ((_hdr_pre + [empty]) if _hdr_pre else empty), notes_flowables, len(abnormal_rows), len(critical_rows)
 
     # --- SPLIT INTO SEPARATE BLOCKS (one per test) ---
     # Build a set of "first row of a new test" indices:
@@ -827,7 +1401,9 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             # Build a table up to the separator row
             chunk_data = data[start_idx:sep_idx]
             if chunk_data:
-                t = Table(chunk_data, colWidths=col_widths, repeatRows=0)
+                _chunk_is_qual = any(i in _qual_rows for i in range(start_idx, sep_idx))
+                _chunk_widths = _qual_col_widths if _chunk_is_qual else col_widths
+                t = Table(chunk_data, colWidths=_chunk_widths, repeatRows=0)
                 zebra_cmds = [('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]
                 for _i in range(len(chunk_data)):
                     if _i % 2 == 1:
@@ -835,7 +1411,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 zebra_cmds.extend([
                     ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f8f9fa')), # Header row background
-                    ('BOX', (0, 0), (-1, -1), 1.2, colors.black),
+                    ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
                     ('ROUNDEDCORNERS', [8, 8, 8, 8]),
                     ('LEFTPADDING', (0, 0), (-1, -1), 5),
                     ('RIGHTPADDING', (0, 0), (-1, -1), 5),
@@ -850,6 +1426,19 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             ('SPAN', (0, local_r), (-1, local_r)),
                             ('LINEBELOW', (0, local_r), (-1, local_r), 0, colors.white),
                         ])
+                for _r in _qual_span_rows:
+                    if start_idx <= _r < sep_idx:
+                        local_r = _r - start_idx
+                        zebra_cmds.append(('SPAN', (0, local_r), (-1, local_r)))
+                for _r in _colhdr_rows:
+                    if start_idx <= _r < sep_idx:
+                        local_r = _r - start_idx
+                        zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dee2e6')))
+                for _r in _panel_rows:
+                    if start_idx <= _r < sep_idx:
+                        local_r = _r - start_idx
+                        zebra_cmds.append(('SPAN', (0, local_r), (-1, local_r)))
+                        zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dbeafe')))
                 t.setStyle(TableStyle(zebra_cmds))
                 blocks.append(t)
                 blocks.append(Spacer(1, 25))
@@ -858,7 +1447,9 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         # Last block
         chunk_data = data[start_idx:]
         if chunk_data:
-            t = Table(chunk_data, colWidths=col_widths, repeatRows=0)
+            _chunk_is_qual = any(i in _qual_rows for i in range(start_idx, len(data)))
+            _chunk_widths = _qual_col_widths if _chunk_is_qual else col_widths
+            t = Table(chunk_data, colWidths=_chunk_widths, repeatRows=0)
             zebra_cmds = [('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]
             for _i in range(len(chunk_data)):
                 if _i % 2 == 1:
@@ -866,7 +1457,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             zebra_cmds.extend([
                 ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f8f9fa')), # Header row background
-                ('BOX', (0, 0), (-1, -1), 1.2, colors.black),
+                ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
                 ('ROUNDEDCORNERS', [8, 8, 8, 8]),
                 ('LEFTPADDING', (0, 0), (-1, -1), 5),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 5),
@@ -880,18 +1471,33 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         ('BACKGROUND', (0, local_r), (-1, local_r), colors.white),
                         ('SPAN', (0, local_r), (-1, local_r)),
                     ])
+            for _r in _qual_span_rows:
+                if start_idx <= _r:
+                    local_r = _r - start_idx
+                    zebra_cmds.append(('SPAN', (0, local_r), (-1, local_r)))
+            for _r in _colhdr_rows:
+                if start_idx <= _r < len(data):
+                    local_r = _r - start_idx
+                    zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dee2e6')))
+            for _r in _panel_rows:
+                if start_idx <= _r < len(data):
+                    local_r = _r - start_idx
+                    zebra_cmds.append(('SPAN', (0, local_r), (-1, local_r)))
+                    zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dbeafe')))
             t.setStyle(TableStyle(zebra_cmds))
             blocks.append(t)
 
-        return blocks, notes_flowables, len(abnormal_rows), len(critical_rows)
+        return ((_hdr_pre + blocks) if _hdr_pre else blocks), notes_flowables, len(abnormal_rows), len(critical_rows)
 
     # Fallback if no separators were found (just one block)
-    t = Table(data, colWidths=col_widths, repeatRows=0)
+    _fallback_is_qual = _qual_rows and len(_qual_rows) == len(data)
+    _fallback_widths = _qual_col_widths if _fallback_is_qual else col_widths
+    t = Table(data, colWidths=_fallback_widths, repeatRows=0)
 
     style = [
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')),
-        ('BOX', (0, 0), (-1, -1), 1.2, colors.black), # Outer border
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#adb5bd')), # Outer border
         ('ROUNDEDCORNERS', [8, 8, 8, 8]),
         ('LEFTPADDING', (0, 0), (-1, -1), 5),
         ('RIGHTPADDING', (0, 0), (-1, -1), 5),
@@ -912,21 +1518,29 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
     for _r in _section_header_rows:
         # Thick separator ABOVE section header (marks boundary of previous test)
-        style.append(('LINEABOVE', (0, _r), (-1, _r), 2.0, colors.black))
-        style.append(('LINEBELOW', (0, _r), (-1, _r), 1.2, colors.black))
+        style.append(('LINEABOVE', (0, _r), (-1, _r), 1.0, colors.HexColor('#adb5bd')))
+        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.HexColor('#adb5bd')))
         style.append(('BACKGROUND', (0, _r), (-1, _r), colors.white))
+        style.append(('SPAN', (0, _r), (-1, _r)))
+
+    for _r in _qual_span_rows:
+        if _r in _section_hdr_row_indices:
+            continue
+        style.append(('SPAN', (0, _r), (-1, _r)))
+
+    for _r in _panel_rows:
         style.append(('SPAN', (0, _r), (-1, _r)))
 
     # Panel sub-section header rows (grey background, spans all columns)
     for _r in _section_hdr_row_indices:
         style.append(('SPAN', (0, _r), (-1, _r)))
         style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#dee2e6')))
-        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.5, colors.black))
+        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.5, colors.HexColor('#adb5bd')))
 
-    # Column header rows: thin underline below
+    # Column header rows: thin underline below + soft gray background
     for _r in _colhdr_rows:
-        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.black))
-        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.white))
+        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.6, colors.HexColor('#adb5bd')))
+        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#dee2e6')))
 
     # Panel header rows (blue)
     for i, row in enumerate(data):
@@ -936,15 +1550,18 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         if hasattr(cell0, 'text') and cell0.text.startswith('>'):
             style.append(('BACKGROUND', (0, i), (-1, i), colors.HexColor('#dbeafe')))
 
-    # Abnormal rows (light pink)
+    # Abnormal rows (light pink) — RESULT column is index 3 in the
+    # quantitative layout (TEST, REF RANGE, UNIT, RESULT) and index 1 in
+    # the 2-column qualitative layout (TEST, RESULT).
+    _res_col = 1 if _fallback_is_qual else 3
     for r in abnormal_rows:
         style.append(('BACKGROUND', (0, r), (-1, r), colors.HexColor('#f8d7da')))
-        style.append(('TEXTCOLOR', (1, r), (1, r), colors.HexColor('#b02a37')))
+        style.append(('TEXTCOLOR', (_res_col, r), (_res_col, r), colors.HexColor('#b02a37')))
 
     # Critical rows
     for r in critical_rows:
         style.append(('BACKGROUND', (0, r), (-1, r), colors.HexColor('#f5b7b1')))
-        style.append(('TEXTCOLOR', (1, r), (1, r), colors.HexColor('#7f1d1d')))
+        style.append(('TEXTCOLOR', (_res_col, r), (_res_col, r), colors.HexColor('#7f1d1d')))
 
     for r in notes_row_indices:
         style.append(('LINEABOVE', (0, r), (-1, r), 0, colors.white))
@@ -954,10 +1571,10 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         style.append(('BACKGROUND', (0, r), (-1, r), colors.white))
 
     t.setStyle(TableStyle(style))
-    return t, notes_flowables, len(abnormal_rows), len(critical_rows)
+    return (_hdr_pre + [t]), notes_flowables, len(abnormal_rows), len(critical_rows)
 
 
-def _pcr_section(item, order):
+def _pcr_section(item, order, content_width=None):
     """Full-page MOLECULAR DIAGNOSTIC SECTION for a single PCR test.
     Returns (Table, [], 0, 0) matching the _results_table signature.
     """
@@ -968,19 +1585,19 @@ def _pcr_section(item, order):
     styles = getSampleStyleSheet()
 
     title_style = ParagraphStyle('PcrTitle', parent=styles['Normal'],
-                                 fontSize=10, fontName='Helvetica-Bold',
+                                 fontSize=13, fontName='Helvetica-Bold',
                                  textColor=colors.black)
     band_style = ParagraphStyle('PcrBand', parent=styles['Normal'],
-                                fontSize=9, fontName='Helvetica-Bold',
+                                fontSize=12, fontName='Helvetica-Bold',
                                 textColor=colors.black)
     kv_label = ParagraphStyle('PcrKv', parent=styles['Normal'],
-                              fontSize=8, fontName='Helvetica-Bold')
-    kv_val = ParagraphStyle('PcrKvVal', parent=styles['Normal'], fontSize=8)
+                              fontSize=11, fontName='Helvetica-Bold')
+    kv_val = ParagraphStyle('PcrKvVal', parent=styles['Normal'], fontSize=11)
     section_head = ParagraphStyle('PcrSec', parent=styles['Normal'],
-                                  fontSize=8, fontName='Helvetica-Bold',
+                                  fontSize=11, fontName='Helvetica-Bold',
                                   textColor=colors.black)
     body_style = ParagraphStyle('PcrBody', parent=styles['Normal'],
-                                fontSize=7, leading=9)
+                                fontSize=10, leading=13)
 
     from modules.results.models import Result
     r = Result.query.filter_by(order_item_id=item.id).first()
@@ -1006,56 +1623,40 @@ def _pcr_section(item, order):
     suggestion  = _pick(r.suggestion_html if r else None,
                         tpl.suggestion_html if tpl else None)
 
-    def _clean(html):
-        if not html:
-            return ''
-        h = str(html)
-        h = _re.sub(r'<br\s*/?>', '<br/>', h, flags=_re.I)
-        h = _re.sub(r'</p\s*>', '<br/><br/>', h, flags=_re.I)
-        h = _re.sub(r'<p[^>]*>', '', h, flags=_re.I)
-        h = _re.sub(r'</?(div|span)[^>]*>', '', h, flags=_re.I)
-        h = _re.sub(r'<strong[^>]*>', '<b>', h, flags=_re.I)
-        h = _re.sub(r'</strong\s*>', '</b>', h, flags=_re.I)
-        h = _re.sub(r'<em[^>]*>', '<i>', h, flags=_re.I)
-        h = _re.sub(r'</em\s*>', '</i>', h, flags=_re.I)
-        h = _re.sub(r'<(?!/?(b|i|u|br|font|super|sub)\b)[^>]+>', '', h, flags=_re.I)
-        h = _re.sub(r'&nbsp;', ' ', h)
-        h = _re.sub(r'&ndash;', '\u2013', h)
-        h = _re.sub(r'&mdash;', '\u2014', h)
-        h = _re.sub(r'&amp;', '&', h)
-        h = _re.sub(r'[ \t]+', ' ', h)
-        h = _re.sub(r'(\s*<br/>\s*){3,}', '<br/><br/>', h)
-        h = _re.sub(r'&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+)\b)', '&amp;', h)
-        return h.strip()
-
-    page_w = 170 * mm
+    page_w = content_width if content_width else (170 * mm)
 
     from datetime import datetime
     def _fmt_dt(dt):
-        return dt.strftime('%d-%b-%Y %I:%M %p') if dt else '-'
-        
+        from .base import _fmt_dt_pretty
+        return _fmt_dt_pretty(dt) or '-'
+
     _dt_para = Paragraph(f'<b>Collection Date:</b> {_fmt_dt(order.created_at)}<br/><b>Reporting Date:</b> {_fmt_dt(order.reported_at)}', ParagraphStyle('DtRight', parent=styles['Normal'], alignment=2, fontSize=7, leading=9))
     
     _band_label = item.test.report_name or item.test.name
-    _boxed_style = ParagraphStyle('BoxedName', parent=styles['Normal'], fontSize=9, fontName='Helvetica-Bold', leading=11)
+    _boxed_style = ParagraphStyle('BoxedName', parent=styles['Normal'], fontSize=12, fontName='Helvetica-Bold', leading=15)
     
+    _title_txt = 'MOLECULAR DIAGNOSTIC SECTION'
     _header_rows = [
-        [Paragraph('MOLECULAR DIAGNOSTIC SECTION', band_style), _dt_para],
-        [Paragraph(f'<b>{_band_label}</b>', _boxed_style), '']
+        ['', Paragraph(_title_txt, band_style), _dt_para],
+        [Paragraph(f'<b>{_band_label}</b>', _boxed_style), '', '']
     ]
-    
-    band_tbl = Table(_header_rows, colWidths=[100*mm, 70*mm])
+
+    from ._shared_style import centered_title_col_widths as _ctw
+    band_tbl = Table(_header_rows, colWidths=_ctw(_title_txt, page_w))
     band_tbl.setStyle(TableStyle([
-        ('SPAN', (0, 1), (1, 1)),
-        ('BOX', (0, 1), (1, 1), 1, colors.black),
-        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('SPAN', (0, 1), (-1, 1)),
+        ('BOX', (0, 1), (-1, 1), 1, primary),
+        ('LINEBELOW', (0, 0), (-1, 0), 0.6, colors.HexColor('#adb5bd')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('LEFTPADDING', (0, 0), (-1, -1), 6),
         ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ('LEFTPADDING', (0, 0), (0, 0), 0),
+        ('LEFTPADDING', (1, 0), (1, 0), 0),
+        ('RIGHTPADDING', (1, 0), (1, 0), 0),
     ]))
-    title_para = Spacer(1, 0)
+    title_para = Spacer(1, 0.5 * mm)
 
     kv_rows = []
     for label, val in [('SPECIMEN:', specimen),
@@ -1068,21 +1669,21 @@ def _pcr_section(item, order):
             ])
     # If no specimen / result / viral load was entered, show a pending notice
     if kv_rows:
-        kv_tbl = Table(kv_rows, colWidths=[30 * mm, 140 * mm])
+        kv_tbl = Table(kv_rows, colWidths=[page_w * 38 / 170, page_w * 132 / 170])
         kv_tbl.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
             ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-            ('TOPPADDING', (0, 0), (-1, -1), 1),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
         flow = [title_para, band_tbl, kv_tbl]
     else:
         # No result entered — render a pending notice under the band title
         pending_style = ParagraphStyle(
             'PendingPcr', parent=styles['Normal'],
-            fontSize=9, textColor=colors.HexColor('#6c757d'),
-            leftIndent=6, spaceBefore=4,
+            fontSize=12, textColor=colors.HexColor('#6c757d'),
+            leftIndent=8, spaceBefore=6,
         )
         pending_para = Paragraph(
             f'<i>{item.test.name} — results pending (no specimen/result entered yet).</i>',
@@ -1091,16 +1692,17 @@ def _pcr_section(item, order):
         flow = [title_para, band_tbl, pending_para]
 
     def _section(title, body_html):
-        cleaned = _clean(body_html)
-        if not cleaned:
+        fl = _pcr_flowables(body_html, body_style)
+        if not fl:
             return
-        flow.append(Spacer(1, 2 * mm))
-        flow.append(HRFlowable(width='100%', thickness=0.4,
-                               color=colors.HexColor('#adb5bd'),
+        flow.append(Spacer(1, 4 * mm))
+        flow.append(HRFlowable(width='100%', thickness=0.8,
+                               color=primary,
                                spaceBefore=1, spaceAfter=2))
         flow.append(Paragraph(f'<u><b>{title}:</b></u>', section_head))
-        flow.append(Spacer(1, 1))
-        flow.append(Paragraph(cleaned, body_style))
+        flow.append(Spacer(1, 1.5 * mm))
+        flow.extend(fl)
+        flow.append(Spacer(1, 3 * mm))
 
     _section('Interpretation', interpretation)
     _section('Methodologies', methodology)

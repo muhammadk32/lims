@@ -44,29 +44,30 @@ def _load_culture_labels():
         return defaults
 
 
-def _culture_block(item, result, ab_rows):
+def _culture_block(item, result, ab_rows, width=None, order=None):
     styles = getSampleStyleSheet()
-    border = colors.HexColor("#212529")
+    border = colors.HexColor("#adb5bd")
     grey_hd = colors.HexColor("#e9ecef")
+    W = width if width else (170 * mm)
     _lbl = _load_culture_labels()
 
     title_style = ParagraphStyle("CulTitle", parent=styles["Normal"],
-        fontSize=10, fontName="Helvetica-Bold", alignment=1, spaceAfter=4)
+        fontSize=12, fontName="Helvetica-Bold", alignment=0, spaceAfter=4)
     label_style = ParagraphStyle("CulLabel", parent=styles["Normal"],
-        fontSize=8.5, fontName="Helvetica-Bold",
+        fontSize=10.5, fontName="Helvetica-Bold",
         textColor=colors.HexColor("#000000"), alignment=0)
     body_style = ParagraphStyle("CulBody", parent=styles["Normal"],
-        fontSize=8, leading=11, alignment=0)
+        fontSize=10, leading=13, alignment=0)
     group_style = ParagraphStyle("CulGroup", parent=styles["Normal"],
-        fontSize=7.5, fontName="Helvetica-Bold",
+        fontSize=9.5, fontName="Helvetica-Bold",
         textColor=colors.HexColor("#0d6efd"))
-    med_style = ParagraphStyle("CulMed", parent=styles["Normal"], fontSize=8)
+    med_style = ParagraphStyle("CulMed", parent=styles["Normal"], fontSize=10)
     sir_style = ParagraphStyle("CulSIR", parent=styles["Normal"],
-        fontSize=8, fontName="Helvetica-Bold", alignment=1)
+        fontSize=10, fontName="Helvetica-Bold", alignment=1)
     note_style = ParagraphStyle("CulNote", parent=styles["Normal"],
-        fontSize=8, leading=11)
+        fontSize=10, leading=13)
     hdr_style = ParagraphStyle("CulHdr", parent=styles["Normal"],
-        fontSize=7.5, fontName="Helvetica-Bold", alignment=1)
+        fontSize=9.5, fontName="Helvetica-Bold", alignment=1)
 
     out = []
 
@@ -78,15 +79,31 @@ def _culture_block(item, result, ab_rows):
     from ._shared_style import resolve_section_titles
     _titles = resolve_section_titles(_test, default_label=_lbl["title"])
 
-    if _titles:
-        from ._shared_style import apply_block_style
-        for _tstr in _titles:
-            t = Table([[Paragraph(_tstr, title_style)]], colWidths=[100*mm])
-            apply_block_style(t, extra_cmds=[
-                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ])
-            out.append(t)
-            out.append(Spacer(1, 2*mm))
+    # Section header — PCR style: bold title left, dates stacked right
+    def _fmt_dt(dt):
+        from .base import _fmt_dt_pretty
+        return _fmt_dt_pretty(dt) or '-'
+    _dt_txt = ''
+    if order is not None:
+        _dt_txt = (f'<b>Collection Date:</b> {_fmt_dt(getattr(order, "created_at", None))}<br/>'
+                   f'<b>Reporting Date:</b> {_fmt_dt(getattr(order, "reported_at", None))}')
+    _dt_para = Paragraph(_dt_txt, ParagraphStyle('CulDt', parent=styles['Normal'],
+                           alignment=2, fontSize=7, leading=9))
+    _title_txt = '<br/>'.join(_titles) if _titles else ''
+    from ._shared_style import centered_title_col_widths as _ctw
+    _hdr_tbl = Table(
+        [['', Paragraph(_title_txt, title_style), _dt_para]],
+        colWidths=_ctw(_title_txt, W))
+    _hdr_tbl.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.6, colors.HexColor('#adb5bd')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    out.append(_hdr_tbl)
+    out.append(Spacer(1, 1*mm))
 
 
     # ---- Each row gets its own bordered box ----
@@ -102,13 +119,13 @@ def _culture_block(item, result, ab_rows):
             border_color = colors.HexColor("#dc3545")
             bg_color     = colors.HexColor("#fff5f5")
         else:
-            border_color = colors.HexColor("#212529")
+            border_color = colors.HexColor("#adb5bd")
             bg_color     = colors.white
 
         t = Table(
             [[Paragraph("<b>%s:</b>" % label_text.upper(), label_style),
               Paragraph(value_text, body_style)]],
-            colWidths=[28 * mm, 142 * mm],
+            colWidths=[W * 32 / 170, W * 138 / 170],
         )
         t.setStyle(TableStyle([
             ("VALIGN",   (0, 0), (-1, -1), "TOP"),
@@ -117,7 +134,7 @@ def _culture_block(item, result, ab_rows):
             ("RIGHTPADDING", (0, 0), (-1, -1), 8),
             ("TOPPADDING",   (0, 0), (-1, -1), 4),
             ("BOTTOMPADDING",(0, 0), (-1, -1), 4),
-            ("BOX", (0, 0), (-1, -1), 0.8, border_color),
+            ("BOX", (0, 0), (-1, -1), 0.5, border_color),
             ("ROUNDEDCORNERS", [3, 3, 3, 3]),
             ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f8f9fa")),
             ("BACKGROUND", (1, 0), (1, -1), bg_color),
@@ -246,7 +263,7 @@ def _culture_block(item, result, ab_rows):
 
         # Column widths ? each half = (med_w) + n_g * g_w
         #   total = 170mm
-        total_w = 170 * mm
+        total_w = W
         half_w = total_w / 2
         g_w = 12 * mm
         med_w = half_w - (n_g * g_w)
@@ -271,7 +288,7 @@ def _culture_block(item, result, ab_rows):
             ("RIGHTPADDING", (0, 0), (-1, -1), 3),
             ("TOPPADDING", (0, 0), (-1, -1), 2),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ("LINEBEFORE", (mid, 0), (mid, -1), 1.0, colors.HexColor("#212529")),
+            ("LINEBEFORE", (mid, 0), (mid, -1), 0.6, colors.HexColor("#adb5bd")),
         ]))
         out.append(ab_tbl)
         out.append(Spacer(1, 2*mm))
@@ -282,7 +299,7 @@ def _culture_block(item, result, ab_rows):
     comments = _plain(result.culture_comments_txt) or ""
     if comments:
         ct = Table([[Paragraph("<b>%s:</b>" % _lbl["comments"], label_style),
-                     Paragraph(comments, note_style)]], colWidths=[42*mm, 128*mm])
+                     Paragraph(comments, note_style)]], colWidths=[W * 42 / 170, W * 128 / 170])
         ct.setStyle(TableStyle([
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("LEFTPADDING", (0, 0), (0, -1), 0),

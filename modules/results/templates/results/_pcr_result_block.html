@@ -23,15 +23,17 @@
   {% set layout = layout.replace('[[COMMENTS]]',        _comm | safe) %}
   {{ layout | safe }}
 {% else %}
-  <div class="pcr-report-layout" style="font-family: Arial, sans-serif; font-size: 10pt; color: #000; padding: 10px 0; ">
-    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 6px;">
-      <div style="font-weight: bold; font-size: 11pt;">MOLECULAR DIAGNOSTIC SECTION</div>
-      <div style="text-align: right; font-size: 8.5pt; line-height: 1.4;">
+  {% set _pc = branding.primary_color or '#0d6efd' %}
+  <div class="pcr-report-layout" style="font-family: inherit; font-size: 10pt; color: #000; padding: 10px 0; ">
+    <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 6px;">
+      <div></div>
+      <div style="font-weight: bold; font-size: 11pt; color: {{ _pc }}; text-align: center;">MOLECULAR DIAGNOSTIC SECTION</div>
+      <div style="text-align: right; font-size: 7.5pt; line-height: 1.4;">
         <div><span style="font-weight: bold;">Collection Date:</span> {{ order.created_at | localtime('%d-%b-%Y %I:%M %p') if order.created_at else '—' }}</div>
         <div><span style="font-weight: bold;">Reporting Date:</span> {{ order.reported_at | localtime('%d-%b-%Y %I:%M %p') if order.reported_at else 'Pending' }}</div>
       </div>
     </div>
-    <div style="border: 1px solid #000; padding: 5px 8px; font-weight: bold; margin-bottom: 15px;">
+    <div style="border: 1px solid {{ _pc }}; padding: 5px 8px; font-weight: bold; margin-bottom: 15px;">
       {{ item.test.report_name or item.test.name }}
     </div>
     <div style="margin-bottom: 20px;">
@@ -39,9 +41,9 @@
       <div style="display: flex; margin-bottom: 8px;"><div style="width: 150px; font-weight: bold;">RESULT:</div><div style="font-weight: bold;">{{ _val or '—' }}</div></div>
       {% if _viral %}<div style="display: flex; margin-bottom: 8px;"><div style="width: 150px; font-weight: bold;">VIRAL LOAD:</div><div>{{ _viral }}</div></div>{% endif %}
     </div>
-    {% if _interp %}<hr style="border:0;border-top:1px solid #000;margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Interpretation:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _interp|safe }}</div>{% endif %}
-    {% if _method %}<hr style="border:0;border-top:1px solid #000;margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Methodologies:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _method|safe }}</div>{% endif %}
-    {% if _sugg   %}<hr style="border:0;border-top:1px solid #000;margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Suggestion:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _sugg|safe }}</div>{% endif %}
-    {% if _comm   %}<hr style="border:0;border-top:1px solid #000;margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Comments:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _comm|safe }}</div>{% endif %}
+    {% if _interp %}<hr style="border:0;border-top:1px solid {{ _pc }};margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Interpretation:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _interp|safe }}</div>{% endif %}
+    {% if _method %}<hr style="border:0;border-top:1px solid {{ _pc }};margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Methodologies:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _method|safe }}</div>{% endif %}
+    {% if _sugg   %}<hr style="border:0;border-top:1px solid {{ _pc }};margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Suggestion:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _sugg|safe }}</div>{% endif %}
+    {% if _comm   %}<hr style="border:0;border-top:1px solid {{ _pc }};margin-bottom:6px;"><div style="font-weight:bold;margin-bottom:4px;">Comments:</div><div style="font-size:9pt;line-height:1.4;margin-bottom:15px;white-space:pre-wrap;">{{ _comm|safe }}</div>{% endif %}
   </div>
 {% endif %}

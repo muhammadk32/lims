@@ -7,10 +7,23 @@
 </style>
 <meta charset="UTF-8">
 <title>Report — Lab # {{ order.order_code }}</title>
+{% set _ps_name = (branding.report_page_size or 'A4') %}
+{% set _pd = {'A4': [210, 297], 'Letter': [215.9, 279.4], 'Legal': [215.9, 355.6], 'A5': [148, 210]} %}
+{% set _wh = _pd.get(_ps_name, _pd['A4']) %}
+{% set _land = (branding.report_orientation or 'portrait')|lower == 'landscape' %}
+{% set _pw = _wh[1] if _land else _wh[0] %}
+{% set _ph = _wh[0] if _land else _wh[1] %}
+{% set _mt = ((branding.report_margin_top|default(0.6, true)) * 25.4)|round(1) %}
+{% set _mb = ((branding.report_margin_bottom|default(0.6, true)) * 25.4)|round(1) %}
+{% set _ml = ((branding.report_margin_left|default(0.8, true)) * 25.4)|round(1) %}
+{% set _mr = ((branding.report_margin_right|default(0.8, true)) * 25.4)|round(1) %}
+{% set _mb_page = [_mb, 28.2]|max %}
+{% set _css_size = {'A4': 'A4', 'Letter': 'letter', 'Legal': 'legal', 'A5': 'A5'}.get(_ps_name, 'A4') %}
+{% set _mt_page = ((branding.header_top_margin_mm)|default(15, true)) if (branding.header_enabled is sameas false) else _mt %}
 <style>
-  body { font-family: Arial, Helvetica, sans-serif; }
+  body { font-family: {{ branding.report_font_family or 'Arial' }}, Arial, Helvetica, sans-serif; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-@page { size: A4; margin: 12mm; }
+@page { size: {{ _css_size }} {{ 'landscape' if _land else 'portrait' }}; margin: {{ _mt_page }}mm {{ _mr }}mm {{ _mb_page }}mm {{ _ml }}mm; }
 
 body {
   
@@ -21,11 +34,11 @@ body {
 }
 
 .page-sheet {
-  width: 186mm;
-  min-height: 273mm;
+  width: {{ (_pw - _ml - _mr)|round(1) }}mm;
+  min-height: {{ (_ph - _mt_page - _mb_page)|round(1) }}mm;
   margin: 0 auto 10mm auto;
   background: #fff;
-  padding: 6mm 4mm;
+  padding: 6mm 0;
   position: relative;
 }
 
@@ -33,16 +46,28 @@ body {
 .rep-header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  gap: 20px;
   padding-bottom: 8px;
-  border-bottom: 2px solid #0d6efd;
-  margin-bottom: 10px;
+  border-bottom: none;
+  width: 100%;
+  margin-bottom: 2mm;
 }
-.rep-header .logo { height: 48px; width: auto; object-fit: contain; }
-.rep-header .info { text-align: center; flex: 1; }
+.rep-head-divider {
+  border-bottom: 2px solid {{ branding.primary_color or '#0d6efd' }};
+  margin-bottom: 4mm;
+}
+.rep-header.rep-centered {
+  flex-direction: column;
+  gap: 5px;
+}
+.rep-header.rep-centered .logo {
+  margin-right: 0;
+}
+.rep-header.rep-split .logo { margin-right: 6mm; }
+.rep-header .logo { height: {% if branding.header_logo_size == 'small' %}14mm{% elif branding.header_logo_size == 'large' %}30mm{% else %}22mm{% endif %}; max-height: {% if branding.header_logo_size == 'small' %}14mm{% elif branding.header_logo_size == 'large' %}30mm{% else %}22mm{% endif %}; width: auto; max-width: {% if branding.header_logo_size == 'small' %}38mm{% elif branding.header_logo_size == 'large' %}88mm{% else %}60mm{% endif %}; object-fit: contain; }
+.rep-header .info { flex: 1; }
 .rep-header .lab-name {
-  font-size: 18pt; font-weight: 800; color: #0d6efd; line-height: 1.1;
+  font-size: 20pt; font-weight: 800; color: {{ branding.primary_color or '#0d6efd' }}; line-height: 1.1;
 }
 .rep-header .tagline {
   font-size: 8.5pt; color: #6c757d; margin-top: 2px; font-style: italic;
@@ -124,14 +149,21 @@ table.rep-table tr.child td.test-name {
 .rep-signatures {
   margin-top: 14mm;
 }
-.rep-signatures .verified-line {
+.rep-disclaimer {
   text-align: center;
-  font-size: 8.5pt;
-  font-weight: 600;
+  font-size: 9.7pt;
+  font-weight: 700;
+  color: #000;
+  margin-bottom: 1.8mm;
+}
+.rep-verified-band {
+  background: #ced4da;
+  text-align: center;
+  font-size: 7.8pt;
+  font-weight: 700;
   color: #212529;
-  padding: 6px 0;
-  border-bottom: 1px solid #adb5bd;
-  margin-bottom: 8px;
+  padding: 1mm 0;
+  margin: 0 0 3.5mm;
 }
 .rep-sig-grid {
   display: grid;
@@ -139,24 +171,26 @@ table.rep-table tr.child td.test-name {
   gap: 10px 12px;
 }
 .rep-sig-item {
-  font-size: 8pt;
+  font-size: 7.1pt;
   line-height: 1.35;
+  color: #000;
+  text-align: center;
   page-break-inside: avoid;
 }
 .rep-sig-item .sig-name {
   font-weight: 700;
-  font-size: 9pt;
-  color: #212529;
+  font-size: 7.5pt;
+  color: #000;
 }
 .rep-sig-item .sig-quals {
-  color: #495057;
+  color: #000;
   white-space: pre-line;
-  margin-top: 1px;
+  margin-top: 2.5mm;
 }
 .rep-sig-item .sig-desig {
-  color: #6c757d;
-  font-size: 7.5pt;
-  margin-top: 1px;
+  color: #000;
+  font-size: 7.1pt;
+  margin-top: 2.5mm;
 }
 
 /* ---------- Footer ---------- */
@@ -192,11 +226,30 @@ table.rep-table tr.child td.test-name {
 
 @media print {
   .print-bar { display: none !important; }
+  .rep-footer { display: none !important; }
   body { margin: 0; }
   .page-sheet {
     width: auto; min-height: auto; margin: 0; padding: 0;
   }
+  .rep-signatures {
+    position: fixed;
+    bottom: {{ -(_mb_page - 2)|round(1) }}mm;
+    left: -{{ _ml }}mm;
+    right: -{{ _mr }}mm;
+    width: auto;
+    margin: 0;
+    padding: 0 3mm;
+  }
 }
+
+@media screen {
+  .page-sheet { width: 100%; max-width: 1200px; }
+}
+
+/* Page-bottom row for paged output (WeasyPrint PDF) — mirrors ReportLab footer */
+@bottom-left  { content: "Guest"; vertical-align: bottom; padding-left: 3mm; padding-bottom: 1.5mm; font-family: Arial, Helvetica, sans-serif; font-size: 8.9pt; color: #000; }
+@bottom-center { content: "Page " counter(page) " of " counter(pages); vertical-align: bottom; padding-bottom: 1.5mm; font-family: Arial, Helvetica, sans-serif; font-size: 8.9pt; color: #000; }
+@bottom-right { content: "{{ now_dt().strftime('%m/%d/%Y') }} {{ (now_dt().hour % 12) or 12 }}:{{ '%02d'|format(now_dt().minute) }}:{{ '%02d'|format(now_dt().second) }}{{ 'AM' if now_dt().hour < 12 else 'PM' }}"; vertical-align: bottom; padding-right: 3mm; padding-bottom: 1.5mm; font-family: Arial, Helvetica, sans-serif; font-size: 8.9pt; color: #000; }
 
 /* ===== POLISHED THEME (rep-*) ===== */
 .rep-page {
@@ -219,9 +272,17 @@ table.rep-table tr.child td.test-name {
   margin: 0 !important;
   font-size: 0.75rem !important;
 }
+table.rep-table.rep-table-qualitative { table-layout: fixed !important; }
+.rep-table thead tr,
 .rep-table thead th {
-  background: linear-gradient(180deg, #0d6efd 0%, #1a3d7c 100%) !important;
-  color: #fff !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+.rep-table thead th {
+  background: #dee2e6 !important;
+  background-image: none !important;
+  background-color: #dee2e6 !important;
+  color: #212529 !important;
   font-size: 0.68rem !important;
   font-weight: 800 !important;
   text-transform: uppercase !important;
@@ -231,6 +292,9 @@ table.rep-table tr.child td.test-name {
   border-bottom: 2px solid #212529 !important;
   border-right: 1px solid #212529 !important;
   vertical-align: middle !important;
+}
+.rep-table thead th:first-child {
+  text-align: left !important;
 }
 .rep-table thead th:first-child { border-top-left-radius: 8px !important; }
 .rep-table thead th:last-child { border-top-right-radius: 8px !important; border-right: none !important; }
@@ -243,6 +307,9 @@ table.rep-table tr.child td.test-name {
   color: #212529 !important;
 }
 .rep-table tbody td:last-child { border-right: none !important; }
+.rep-table tbody td.result-val,
+.rep-table tbody td.unit,
+.rep-table tbody td.range { text-align: center !important; }
 .rep-table tbody tr:last-child td { border-bottom: none !important; }
 .rep-table tbody tr:hover td { background: #eaf2ff !important; }
 
@@ -270,7 +337,7 @@ table[class$="-table"] tbody td {
 
 
 /* ==== uniform sans-serif across the report (screen + WeasyPrint PDF) ==== */
-body { font-family: Arial, Helvetica, sans-serif; }
+body { font-family: {{ branding.report_font_family or 'Arial' }}, Arial, Helvetica, sans-serif; }
 table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i, small, label, ul, li { font-family: inherit; }
 /* ==== PCR patient box: rounded corners v4 ==== */
 .pbox-rowspace { border-radius: 10px !important; border-collapse: separate !important; border-spacing: 0 !important; }
@@ -291,25 +358,42 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
 <div class="page-sheet">
 
   {# ============ HEADER ============ #}
-  <div class="rep-header">
+  {% if branding.header_enabled is not sameas false %}
+  {% set h_style = (branding.header_style or 'centered')|lower %}
+  {% if h_style == 'banner' and branding.logo_url %}
+    <div style="width: 100%; text-align: center; margin-bottom: 2mm;">
+      <img src="{{ branding.logo_url }}" alt="logo" style="width: 100%; max-height: 30mm; object-fit: contain;">
+    </div>
+  {% else %}
+  <div class="rep-header rep-{{ h_style }}" style="{% if h_style == 'left' %}flex-direction: column; align-items: flex-start;{% elif h_style == 'split' %}flex-direction: row; justify-content: space-between;{% else %}flex-direction: column; justify-content: center;{% endif %}">
     {% if branding.logo_url %}
-      <img src="{{ branding.logo_url }}" alt="logo" class="logo">
+      <img src="{{ branding.logo_url }}" alt="logo" class="logo" {% if h_style == 'left' %}style="margin-bottom: 4px;"{% endif %}>
     {% endif %}
-    <div class="info">
+    <div class="info" style="{% if h_style == 'split' %}text-align: right;{% elif h_style == 'left' %}text-align: left;{% else %}text-align: center;{% endif %}">
       <div class="lab-name">{{ branding.lab_name or 'Laboratory' }}</div>
       {% if branding.tagline %}
         <div class="tagline">{{ branding.tagline }}</div>
       {% endif %}
+      {% if branding.header_show_contact %}
       <div class="contact">
+        {% if branding.address %}<div>{{ branding.address }}</div>{% endif %}
         {% set parts = [] %}
-        {% if branding.address %}{% set _ = parts.append(branding.address) %}{% endif %}
         {% if branding.phone   %}{% set _ = parts.append('☎ ' ~ branding.phone) %}{% endif %}
         {% if branding.email   %}{% set _ = parts.append('✉ ' ~ branding.email) %}{% endif %}
         {% if branding.website %}{% set _ = parts.append(branding.website) %}{% endif %}
-        {{ parts | join(' · ') }}
+        {% if parts %}<div>{{ parts | join(' · ') }}</div>{% endif %}
       </div>
+      {% endif %}
+      {% if branding.license_no %}
+      <div class="license" style="font-size: 8pt; color: #495057; margin-top: 2px;">License #: {{ branding.license_no }}</div>
+      {% endif %}
     </div>
   </div>
+  {% endif %}
+  {% endif %}
+  {% if branding.header_show_divider %}
+  <div class="rep-head-divider"></div>
+  {% endif %}
 
   {# ============ PATIENT META (routine style) ============ #}
   <div class="meta-block" style="display:block; width:100%; grid-template-columns:none; gap:0; padding:0; background:transparent; border:none;">
@@ -317,7 +401,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
       <tr>
         <td style="padding:3px 6px; vertical-align:top; width:24%;">
           <div style="font-size:7pt; font-weight:700; color:#495057;">Patient Name:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.full_name }}</div>
+          <div style="font-size:8.5pt;">{{ order.patient_display_name }}</div>
         </td>
         <td style="padding:3px 6px; vertical-align:top; width:24%;">
           <div style="font-size:7pt; font-weight:700; color:#495057;">Registered At:</div>
@@ -331,14 +415,16 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
           <div style="font-size:7pt; font-weight:700; color:#495057;">Patient No:</div>
           <div style="font-size:8.5pt;">{{ order.patient.patient_code }}</div>
         </td>
+        {% if branding.report_show_qr %}
         <td rowspan="2" style="padding:3px 6px; vertical-align:middle; text-align:center; width:14%;">
-          <img src="data:image/png;base64,{{ qr_data_uri(order.order_code or '') }}" alt="QR" style="width:20mm; height:20mm;">
+          <img src="data:image/png;base64,{{ qr_data_uri(order.order_code or '') }}" alt="QR" style="width:22mm; height:22mm;">
         </td>
+        {% endif %}
       </tr>
       <tr>
         <td style="padding:3px 6px; vertical-align:top; width:24%;">
           <div style="font-size:7pt; font-weight:700; color:#495057;">Age/Gender:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.compute_age() or '-' }} / {{ order.patient.gender or '-' }}</div>
+          <div style="font-size:8.5pt;">{{ order.patient_display_age or '-' }} / {{ order.patient_display_gender or '-' }}</div>
         </td>
         <td style="padding:3px 6px; vertical-align:top; width:24%;">
           <div style="font-size:7pt; font-weight:700; color:#495057;">Registered On:</div>
@@ -367,87 +453,104 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% endif %}
 
   {# ============ RESULTS TABLE ============ #}
-  {% if _first_fmt not in ('pcr','pcr_quant','molecular') %}
-  <table class="rep-table">
-    <thead>
-      <tr>
-        <th style="width: 42%;">Test</th>
-        <th style="width: 18%;">Result</th>
-        <th style="width: 12%;">Unit</th>
-        <th style="width: 28%;">Reference Range</th>
-      </tr>
-    </thead>
-    <tbody>
-  {% endif %}
-      {% set ns = namespace(last_report='', last_cat='') %}
+  {% set ns = namespace(last_report='', last_cat='', std_table_open=false) %}
       {% for item in _items %}
         {% set rn = (item.test.report_name or '')|trim %}
         {% set mode = item.test.report_name_mode or 'C' %}
         {% set cat = item.test.category_ref.name if item.test.category_ref else '' %}
         {% set _fmt = (item.test.result_format or '')|lower %}
         {% set _open = (_first_fmt not in ('pcr','pcr_quant','molecular')) if loop.first else (((loop.previtem.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) or _fmt not in ('pcr','pcr_quant','molecular')) %}
+        {% set _is_pcr = _fmt in ('pcr','pcr_quant','molecular') %}
+        {% set _is_qual_panel = (not _is_pcr) and item.has_children and is_qualitative_panel(item, order) %}
+
+        {% if _is_qual_panel %}
+          {% if ns.std_table_open %}</tbody></table>{% set ns.std_table_open = false %}{% endif %}
+          <table class="rep-table rep-table-qualitative">
+            <thead><tr>
+              <th style="width: 62%;">Test</th>
+              <th style="width: 38%;">Result</th>
+            </tr></thead><tbody>
+        {% elif not _is_pcr and not ns.std_table_open %}
+          <table class="rep-table">
+            <thead>
+              <tr>
+                <th style="width: 25%;">Test</th>
+                <th style="width: 25%;">Reference Range</th>
+                <th style="width: 25%;">Unit</th>
+                <th style="width: 25%;">Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+          {% set ns.std_table_open = true %}
+        {% endif %}
 
         {# MODE A / C: show report_name band #}
-        {% if _open and not is_single_pcr and rn and mode in ('A','C') and rn != ns.last_report %}
+        {% if _open and not is_single_pcr and (ns.std_table_open or _is_qual_panel) and rn and mode in ('A','C') and rn != ns.last_report %}
           <tr class="rep-name-row">
-            <td colspan="4" style="background:#e2e8f0; font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:6px 8px; border:1px solid #adb5bd;">{{ rn }}</td>
+            <td colspan="{{ 2 if _is_qual_panel else 4 }}" style="background:#e2e8f0; font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:6px 8px; border:1px solid #adb5bd;">{{ rn }}</td>
           </tr>
           {% set ns.last_report = rn %}
         {% endif %}
 
         {# MODE B / C: also show category (department) if changed #}
-        {% if _open and not is_single_pcr and cat and mode in ('B','C') and cat != ns.last_cat %}
+        {% if _open and not is_single_pcr and (ns.std_table_open or _is_qual_panel) and cat and mode in ('B','C') and cat != ns.last_cat %}
           <tr class="panel-title">
-            <td colspan="4">{{ cat }}</td>
+            <td colspan="{{ 2 if _is_qual_panel else 4 }}">{{ cat }}</td>
           </tr>
           {% set ns.last_cat = cat %}
         {% endif %}
 
-        {% if _fmt in ('pcr','pcr_quant','molecular') %}
-          {% if _open %}</tbody></table>{% endif %}
+        {% if _is_pcr %}
+          {% if ns.std_table_open %}</tbody></table>{% set ns.std_table_open = false %}{% endif %}
           <div class="pcr-container" style="width:100%; margin-top: 10px; margin-bottom: 10px;">
             {% set _r = results_by_item.get(item.id) %}
             {% set _tpl = pcr_tpl_by_test.get(item.test_id) %}
             {% include 'results/_pcr_result_block.html' %}
           </div>
-          {% set _next_fmt = (loop.nextitem.test.result_format or '')|lower if not loop.last else '' %}
-          {% if not loop.last and _next_fmt not in ('pcr','pcr_quant','molecular') %}
-          <table class="rep-table"><thead><tr>
-            <th style="width: 42%;">Test</th>
-            <th style="width: 18%;">Result</th>
-            <th style="width: 12%;">Unit</th>
-            <th style="width: 28%;">Reference Range</th>
-          </tr></thead><tbody>
-          {% endif %}
         {% elif item.has_children %}
-          <tr class="panel-title">
-            <td colspan="4">{{ item.test.name }}</td>
-          </tr>
-          {% for child in item.children %}
-            <tr class="child">
-              <td class="test-name">{{ child.test.name }}</td>
-              <td class="result-val">
-                {% if child.result_value %}{{ child.result_value }}{% else %}—{% endif %}
-                {% if child.result_notes %}<div class="notes">{{ child.result_notes }}</div>{% endif %}
-              </td>
-              <td class="unit">{{ child.test.unit or '—' }}</td>
-              <td class="range">{{ rng(child.test, order) or '—' }}</td>
+          {% if _is_qual_panel %}
+            <tr class="panel-title">
+              <td colspan="2">{{ item.test.name }}</td>
             </tr>
-          {% endfor %}
+            {% for child in item.children %}
+              <tr class="child">
+                <td class="test-name">{{ child.test.name }}</td>
+                <td class="result-val">
+                  {% if child.result_value %}{{ child.result_value }}{% else %}—{% endif %}
+                  {% if child.result_notes %}<div class="notes">{{ child.result_notes }}</div>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody></table>
+          {% else %}
+            <tr class="panel-title">
+              <td colspan="4">{{ item.test.name }}</td>
+            </tr>
+            {% for child in item.children %}
+              <tr class="child">
+                <td class="test-name">{{ child.test.name }}</td>
+                <td class="range">{{ rng(child.test, order) or '—' }}</td>
+                <td class="unit">{{ child.test.unit or '—' }}</td>
+                <td class="result-val">
+                  {% if child.result_value %}{{ child.result_value }}{% else %}—{% endif %}
+                  {% if child.result_notes %}<div class="notes">{{ child.result_notes }}</div>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          {% endif %}
         {% else %}
           <tr>
             <td class="test-name">{{ item.test.name }}</td>
+            <td class="range">{{ rng(item.test, order) or '—' }}</td>
+            <td class="unit">{{ item.test.unit or '—' }}</td>
             <td class="result-val">
               {% if item.result_value %}{{ item.result_value }}{% else %}—{% endif %}
               {% if item.result_notes %}<div class="notes">{{ item.result_notes }}</div>{% endif %}
             </td>
-            <td class="unit">{{ item.test.unit or '—' }}</td>
-            <td class="range">{{ rng(item.test, order) or '—' }}</td>
           </tr>
         {% endif %}
       {% endfor %}
-    {% set _last_fmt = (_items[-1].test.result_format or '')|lower if _items else '' %}
-    {% if _last_fmt not in ('pcr','pcr_quant','molecular') %}
+    {% if ns.std_table_open %}
     </tbody>
   </table>
     {% endif %}
