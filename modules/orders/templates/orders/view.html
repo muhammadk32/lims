@@ -493,6 +493,12 @@ table[class$="-table"] tbody td {
     <input type="hidden" name="csrf_token"
            value="{{ csrf_token() if csrf_token is defined else '' }}">
 
+    {% set nsr = namespace(v=false) %}
+    {% for _it in order.top_level_items %}
+      {% if _it.result and _it.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}
+      {% for _ch in _it.children %}{% if _ch.result and _ch.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}{% endfor %}
+    {% endfor %}
+
     <div class="ov-table-wrap">
       <table class="ov-table">
         <thead>
@@ -508,6 +514,7 @@ table[class$="-table"] tbody td {
             <th style="width: 140px;" class="text-end">Result</th>
             <th style="width: 100px;">Unit</th>
             <th style="width: 150px;">Normal Range</th>
+            {% if nsr.v %}<th style="width: 70px;" class="text-center">Repeat</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -537,6 +544,7 @@ table[class$="-table"] tbody td {
                 <td class="result-cell empty">—</td>
                 <td class="unit-cell">—</td>
                 <td class="range-cell">—</td>
+                {% if nsr.v %}<td class="range-cell text-center">—</td>{% endif %}
               </tr>
 
               {# ---------- Panel children ---------- #}
@@ -550,7 +558,7 @@ table[class$="-table"] tbody td {
                 </td>
                 <td class="result-cell {% if not child.result_value %}empty{% endif %}">
                   {% if child.result_value %}
-                    {{ child.result_value }}
+                    <strong>{{ child.result_value }}</strong>
                     {% if child.result_notes %}
                       <div style="font-size:0.72rem;font-weight:400;color:var(--bs-secondary-color);font-style:italic;">
                         {{ child.result_notes }}
@@ -560,8 +568,16 @@ table[class$="-table"] tbody td {
                 </td>
                 <td class="unit-cell">{{ child.test.unit or '—' }}</td>
                 <td class="range-cell">{{ child.test.normal_range or '—' }}</td>
+                {% if nsr.v %}<td class="range-cell text-center">{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
               {% endfor %}
+              {% if item.result and item.result.notes %}
+                <tr class="child-row">
+                  <td colspan="{{ 7 if nsr.v else 6 }}">
+                    <div style="font-size:0.78rem;"><strong>Remarks:</strong> {{ item.result.notes }}</div>
+                  </td>
+                </tr>
+              {% endif %}
 
             {% else %}
               {# ---------- Standalone test row ---------- #}
@@ -587,7 +603,7 @@ table[class$="-table"] tbody td {
                 </td>
                 <td class="result-cell {% if not item.result_value %}empty{% endif %}">
                   {% if item.result_value %}
-                    {{ item.result_value }}
+                    <strong>{{ item.result_value }}</strong>
                     {% if item.result_notes %}
                       <div style="font-size:0.72rem;font-weight:400;color:var(--bs-secondary-color);font-style:italic;">
                         {{ item.result_notes }}
@@ -597,12 +613,20 @@ table[class$="-table"] tbody td {
                 </td>
                 <td class="unit-cell">{{ item.test.unit or '—' }}</td>
                 <td class="range-cell">{{ item.test.normal_range or '—' }}</td>
+                {% if nsr.v %}<td class="range-cell text-center">{{ item.result.no_of_repeat if item.result and item.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
+              {% if item.result and item.result.notes %}
+                <tr>
+                  <td colspan="{{ 7 if nsr.v else 6 }}">
+                    <div style="font-size:0.78rem;"><strong>Remarks:</strong> {{ item.result.notes }}</div>
+                  </td>
+                </tr>
+              {% endif %}
             {% endif %}
 
           {% else %}
             <tr>
-              <td colspan="6">
+              <td colspan="{{ 7 if nsr.v else 6 }}">
                 <div class="ov-empty">
                   <i class="bi bi-inbox fs-3 d-block mb-2"></i>
                   <div class="fw-semibold">No items</div>

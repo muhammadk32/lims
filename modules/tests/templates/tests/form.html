@@ -52,9 +52,10 @@
             <input type="text" name="unit" value="{{ form.unit or (test.unit if test else '') }}"></div>
 
           <div class="tf-field"><label>Test Type</label>
+            {% set _tt = (form.get('test_type') if form is mapping else None) or ('panel' if (test and test.is_panel) else 'single') %}
             <select name="test_type">
-              <option value="single" {% if (form.get('test_type') if form is mapping else 'single')=='single' %}selected{% endif %}>Single</option>
-              <option value="panel"  {% if (form.get('test_type') if form is mapping else '')=='panel' %}selected{% endif %}>Panel (Group)</option>
+              <option value="single" {% if _tt=='single' %}selected{% endif %}>Single</option>
+              <option value="panel"  {% if _tt=='panel' %}selected{% endif %}>Panel (Group)</option>
             </select></div>
 
           <div class="tf-field tf-span-2" style="grid-column: span 3;">

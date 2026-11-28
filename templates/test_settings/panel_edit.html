@@ -105,18 +105,60 @@
         <div class="card-body">
 
           <div class="input-group mb-3">
-            <span class="input-group-text bg-body"><i class="bi bi-search"></i></span>
+            <button type="button" class="btn btn-outline-secondary" id="paramSearchBtn"
+                    title="Search tests" aria-label="Search tests">
+              <i class="bi bi-search"></i>
+            </button>
             <input type="text" class="form-control" id="paramSearch"
-                   placeholder="Search tests by name or code...">
+                   placeholder="Search tests by name, code or report name..."
+                   autocomplete="off">
+            <button type="button" class="btn btn-outline-secondary" id="paramSearchClear"
+                    title="Clear search" aria-label="Clear search" style="display:none;">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+
+          <div id="paramSearchEmpty" class="d-none text-center text-muted py-4 mb-2">
+            <i class="bi bi-search fs-3 d-block mb-2"></i>
+            <div>No matching tests found</div>
+            <div class="small">Try a different name, code or report name.</div>
           </div>
 
           <div id="selectedParams"></div>
 
           <div class="param-picker" id="paramList" style="max-height: 420px; overflow-y: auto;">
+            {% if panel %}
+            {# Main test itself — lets the panel carry its own assay row (e.g. APTT)
+               alongside control/sub-parameters. Saved as PanelParameter(panel_id=panel.id, test_id=panel.id). #}
+            <label class="param-item d-flex align-items-center gap-2"
+                   data-test-id="{{ panel.id }}"
+                   data-search="{{ (panel.code ~ ' ' ~ panel.name ~ ' ' ~ (panel.report_name or '') ~ ' main test')|lower }}"
+                   data-sort-order="{{ sort_map.get(panel.id, 0) }}">
+              <input type="checkbox"
+                     class="form-check-input param-checkbox"
+                     value="{{ panel.id }}"
+                     {% if panel.id in selected_ids %}checked{% endif %}>
+              <div class="flex-grow-1">
+                <div class="d-flex align-items-center gap-2">
+                  <code class="small">{{ panel.code }}</code>
+                  <span class="fw-semibold small">{{ panel.name }}</span>
+                  <span class="badge bg-primary" style="font-size:0.62rem;">MAIN</span>
+                </div>
+                {% if panel.unit or panel.normal_range %}
+                  <div class="text-muted" style="font-size: 0.78rem;">
+                    {% if panel.unit %}{{ panel.unit }}{% endif %}
+                    {% if panel.normal_range %} · {{ panel.normal_range }}{% endif %}
+                  </div>
+                {% endif %}
+              </div>
+              <span class="param-order-badge" style="display: none;"></span>
+            </label>
+            {% endif %}
             {% for t in standalone_tests %}
             <label class="param-item d-flex align-items-center gap-2"
                    data-test-id="{{ t.id }}"
-                   data-search="{{ t.code|lower }} {{ t.name|lower }}"`n                   data-sort-order="{{ sort_map.get(t.id, 9999) }}">
+                   data-search="{{ (t.code ~ ' ' ~ t.name ~ ' ' ~ (t.report_name or ''))|lower }}"
+                   data-sort-order="{{ sort_map.get(t.id, 9999) }}">
               <input type="checkbox"
                      class="form-check-input param-checkbox"
                      value="{{ t.id }}"
@@ -207,7 +249,7 @@
 {% endblock %}
 
 {% block settings_scripts %}
-<script src="{{ url_for('static', filename='js/test_settings.js') }}"></script>
+<script src="{{ url_for('static', filename='js/test_settings.js') }}?v=2"></script>
 <script>
   TestSettings.initPanelEdit({
     csrf: "{{ csrf_token() if csrf_token is defined else '' }}",

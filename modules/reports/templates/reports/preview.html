@@ -72,6 +72,10 @@
     padding: 10px 12px;
     font-size: 0.9rem;
     vertical-align: middle;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid #dee2e6 !important;
   }
   .report-table td:nth-child(2),
   .report-table td:nth-child(3),
@@ -161,6 +165,12 @@
 
     </div>
 
+    {% set nsr = namespace(v=false) %}
+    {% for _it in order.top_level_items %}
+      {% if _it.result and _it.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}
+      {% for _ch in _it.children %}{% if _ch.result and _ch.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}{% endfor %}
+    {% endfor %}
+
     <!-- Results (with panel grouping) -->
     <table class="table report-table">
       <thead>
@@ -170,6 +180,7 @@
           <th>Unit</th>
           <th>Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
           <th>Flag</th>
+          {% if nsr.v %}<th>Repeat</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -180,7 +191,7 @@
           {% if item.has_children %}
             {# ---- Panel header row ---- #}
             <tr class="panel-header-row">
-              <td colspan="5">
+              <td colspan="{{ 6 if nsr.v else 5 }}">
                 <i class="bi bi-collection"></i> {{ item.test.name }}
                 <span class="badge bg-info ms-2">{{ item.children|length }} params</span>
               </td>
@@ -194,7 +205,7 @@
                 <td>{{ child.test.name }}</td>
                 <td class="text-muted">{{ rng(child.test, order) or '—' }}</td>
                 <td class="text-muted">{{ child.test.unit or '—' }}</td>
-                <td>{{ child.result_value or '—' }}</td>
+                <td><strong>{{ child.result_value or '—' }}</strong>{% if child.result_notes %}<div class="text-muted small fst-italic">{{ child.result_notes }}</div>{% endif %}</td>
                 <td>
                   {% if flag == 'normal' %}
                     <span class="badge bg-success">Normal</span>
@@ -204,8 +215,14 @@
                     <span class="text-muted">—</span>
                   {% endif %}
                 </td>
+                {% if nsr.v %}<td>{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
             {% endfor %}
+            {% if item.result and item.result.notes %}
+              <tr>
+                <td colspan="{{ 6 if nsr.v else 5 }}"><span class="text-muted small"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
+              </tr>
+            {% endif %}
 
           {% else %}
             {# ---- Standalone test ---- #}
@@ -215,7 +232,7 @@
               <td class="fw-semibold">{{ item.test.name }}</td>
               <td class="text-muted">{{ rng(item.test, order) or '—' }}</td>
               <td class="text-muted">{{ item.test.unit or '—' }}</td>
-              <td>{{ item.result_value or '—' }}</td>
+              <td><strong>{{ item.result_value or '—' }}</strong>{% if item.result_notes %}<div class="text-muted small fst-italic">{{ item.result_notes }}</div>{% endif %}</td>
               <td>
                 {% if flag == 'normal' %}
                   <span class="badge bg-success">Normal</span>
@@ -225,7 +242,13 @@
                   <span class="text-muted">—</span>
                 {% endif %}
               </td>
+              {% if nsr.v %}<td>{{ item.result.no_of_repeat if item.result and item.result.no_of_repeat else '—' }}</td>{% endif %}
             </tr>
+            {% if item.result and item.result.notes %}
+              <tr>
+                <td colspan="{{ 6 if nsr.v else 5 }}"><span class="text-muted small"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
+              </tr>
+            {% endif %}
           {% endif %}
 
         {% endfor %}

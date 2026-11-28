@@ -268,19 +268,10 @@ def enter_item(item_id):
         from modules.tests.models import PcrTemplate
         tpl = PcrTemplate.query.filter_by(test_id=item.test_id).first()
 
-    # Sort children by PanelParameter.sort_order if they exist
-    from modules.tests.models import PanelParameter
-    sorted_children = []
-    if getattr(item, 'children', None):
-        links = (PanelParameter.query
-                 .filter_by(panel_id=item.test_id)
-                 .order_by(PanelParameter.sort_order.asc())
-                 .all())
-        order_map = {link.test_id: link.sort_order for link in links}
-        sorted_children = sorted(
-            item.children, 
-            key=lambda c: order_map.get(c.test_id, 9999)
-        )
+    # Lazily add any panel parameters that were linked after this order was
+    # placed, so existing orders pick up new rows (e.g. the panel's own
+    # "main test" parameter). Additive only — saved results are untouched.
+    svc.ensure_panel_children(item)
 
     # Sort children by PanelParameter.sort_order if they exist
     from modules.tests.models import PanelParameter
@@ -292,23 +283,20 @@ def enter_item(item_id):
                  .all())
         order_map = {link.test_id: link.sort_order for link in links}
         sorted_children = sorted(
-            item.children, 
+            item.children,
             key=lambda c: order_map.get(c.test_id, 9999)
         )
 
-    # Sort children by PanelParameter.sort_order if they exist
-    from modules.tests.models import PanelParameter
-    sorted_children = []
-    if getattr(item, 'children', None):
-        links = (PanelParameter.query
-                 .filter_by(panel_id=item.test_id)
-                 .order_by(PanelParameter.sort_order.asc())
-                 .all())
-        order_map = {link.test_id: link.sort_order for link in links}
-        sorted_children = sorted(
-            item.children, 
-            key=lambda c: order_map.get(c.test_id, 9999)
-        )
+    # Previous results (most recent + second most recent) per test name
+    prev_map = {}
+    try:
+        from modules.reports.queries import build_previous_map
+        prev_map, _prev_labels = build_previous_map(
+            item.order.patient_id, item.order.id, limit=2)
+    except Exception:
+        prev_map = {}
+
+    calc_defs = svc.get_calc_defs(item)
 
     return render_template(
         'results/enter_item.html',
@@ -317,6 +305,8 @@ def enter_item(item_id):
         order=item.order,
         r=r,
         tpl=tpl,
+        prev_map=prev_map,
+        calc_defs=calc_defs,
         antibiotics=antibiotics,
         bacteria=bacteria,
         saved_ab_rows={r.antibiotic_id: r for r in saved_rows},

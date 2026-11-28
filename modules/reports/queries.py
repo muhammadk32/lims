@@ -10,7 +10,10 @@ def get_previous_results(patient_id, current_order_id, test_name, limit=2):
     """Return list of (date, value) for the last N prior results of this test.
 
     Match is by test name (case-insensitive). Only looks at orders
-    older than current_order_id. Ordered newest first.
+    strictly older than the current order's date — same-day orders
+    (including the current order itself) never count as "previous",
+    so a duplicate RESULT column with the same date can't appear.
+    Ordered newest first.
     """
     from modules.orders.models import Order, OrderItem, OrderStatus
     from modules.tests.models import Test
@@ -19,7 +22,11 @@ def get_previous_results(patient_id, current_order_id, test_name, limit=2):
     if not test_name:
         return []
 
-    rows = (
+    # Current order's date is the cutoff: only earlier dates qualify.
+    cur_order = db.session.get(Order, current_order_id)
+    cur_date = getattr(cur_order, 'created_at', None)
+
+    q = (
         db.session.query(
             Order.created_at.label('date'),
             OrderItem.result_value.label('value'),
@@ -27,12 +34,23 @@ def get_previous_results(patient_id, current_order_id, test_name, limit=2):
         .join(Order, OrderItem.order_id == Order.id)
         .join(Test, OrderItem.test_id == Test.id)
         .filter(Order.patient_id == patient_id)
-        .filter(Order.id < current_order_id)
+        .filter(Order.id != current_order_id)
         .filter(Order.status.in_([OrderStatus.COMPLETED, OrderStatus.APPROVED]))
         .filter(func.lower(Test.name) == func.lower(test_name))
         .filter(OrderItem.result_value.isnot(None))
         .filter(OrderItem.result_value != '')
-        .order_by(Order.id.desc())
+    )
+    if cur_date is not None:
+        # Strictly earlier calendar date only.
+        _cutoff = cur_date.date() if hasattr(cur_date, 'date') else cur_date
+        q = q.filter(func.date(Order.created_at) < func.date(_cutoff))
+    else:
+        # Fallback when the current order has no date: keep the old
+        # id-based ordering so same-order rows still can't leak in.
+        q = q.filter(Order.id < current_order_id)
+
+    rows = (
+        q.order_by(Order.id.desc())
         .limit(limit)
         .all()
     )
@@ -70,15 +88,16 @@ def build_previous_map(patient_id, current_order_id, limit=2):
         if priors:
             result_map[name.lower()] = priors
 
-    # Build consistent date headers: use the most common order positions
-    # Take dates from any test that has 2 priors
-    for name, priors in result_map.items():
+    # Build consistent date headers across every position that has at
+    # least one real prior result. n_prev (len of this list) drives how
+    # many Previous Result columns the PDF renders — positions with no
+    # priors at all never produce a column.
+    for priors in result_map.values():
         for i, (d, _) in enumerate(priors):
             while len(date_labels) <= i:
                 date_labels.append(None)
             if date_labels[i] is None:
                 date_labels[i] = d
-        break  # only first test is enough for labels
 
     return result_map, date_labels
 

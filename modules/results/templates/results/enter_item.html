@@ -328,6 +328,76 @@ table[class$="-table"] tbody td {
 /* Fix for tables inside specific wrappers */
 .wrap table thead th, .table thead th { font-size: 0.82rem !important; }
 .wrap table tbody td, .table tbody td { font-size: 0.85rem !important; }
+
+/* ===== 9-column result entry grid ===== */
+.ei-table .ei-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.ei-table .ei-old {
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.ei-table .ei-repeat {
+  width: 58px;
+  text-align: center;
+  padding: 4px 6px !important;
+  margin: 0 auto;
+}
+.ei-link {
+  background: none; border: none; padding: 0 4px;
+  color: #0d6efd; font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; text-decoration: underline;
+}
+.ei-remark-preview {
+  font-size: 0.78rem; color: var(--bs-body-color);
+  margin-right: 6px; max-width: 130px;
+  display: inline-block; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: middle;
+}
+.ei-remark-edit input {
+  height: 26px; font-size: 0.8rem; min-width: 160px;
+}
+.ei-hidden { display: none !important; }
+.ei-result.ei-out, .ei-result.ei-out:focus {
+  border-color: #dc3545 !important;
+  background: #fdecea !important;
+  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.15) !important;
+}
+.ei-table tfoot td {
+  border-top: 2px solid #1a1a1a;
+  border-bottom: none !important;
+  padding: 8px 10px;
+}
+.ei-btn-check {
+  background: #0d6efd; border-color: #0d6efd; color: #fff;
+}
+.ei-btn-check:hover { background: #0a58ca; color: #fff; }
+.ei-check-msg {
+  font-size: 0.75rem; font-weight: 600; margin-left: 8px;
+}
+.ei-overall-input {
+  width: 100%; min-height: 30px; padding: 6px 10px;
+  border: 1.5px solid #1a1a1a; border-radius: 6px;
+  font-size: 0.85rem; background: #f3f8ff;
+  color: var(--bs-body-color); box-sizing: border-box;
+  resize: vertical; font-family: inherit; line-height: 1.4;
+}
+.ei-overall-input:focus {
+  outline: none; border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 18%, transparent);
+}
+[data-bs-theme="dark"] .ei-overall-input { border-color: #000; background: #1a2433; color: #e8eaee; }
+.ei-overall-label {
+  display: block; font-size: 0.68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--bs-secondary-color); margin-bottom: 3px;
+}
 </style>
 {% endblock %}
 
@@ -391,33 +461,75 @@ table[class$="-table"] tbody td {
         <i class="bi bi-collection"></i> {{ item.test.name }}
         <span style="font-weight:400;opacity:0.8;">{{ item.children|length }} params</span>
       </div>
-      <table class="ei-table">
+      <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:44%;">Parameter</th>
-            <th style="width:28%;">Result</th>
-            <th style="width:18%;">Unit</th>
-            <th style="width:10%;">Range</th>
+            <th style="width:17%;">Test Name</th>
+            <th style="width:11%;">Result</th>
+            <th style="width:13%;">Remarks</th>
+            <th style="width:8%;" title="Most recent previous result">Old Result</th>
+            <th style="width:8%;" title="Second most recent previous result">Old Result</th>
+            <th style="width:7%;">Unit</th>
+            <th style="width:8%;">Mini Value</th>
+            <th style="width:8%;">Max Value</th>
+            <th style="width:8%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
           {% for c in (sorted_children if sorted_children else item.children) %}
-          <tr>
+          {% set meta = rng_meta(c.test, order) %}
+          {% set prev = (prev_map|default({})).get(((c.test.name or '')|lower)) or [] %}
+          {% set cres = c.result %}
+          <tr data-name="{{ c.test.name }}">
             <td class="name">{{ c.test.name }}</td>
             <td>
               <input type="text" name="result_value_{{ c.id }}"
                      value="{{ c.result_value or '' }}"
-                     class="ei-input" autocomplete="off">
+                     class="ei-input ei-result" autocomplete="off"
+                     data-min="{{ meta.min if meta.min is not none else '' }}"
+                     data-max="{{ meta.max if meta.max is not none else '' }}">
             </td>
+            <td class="ei-remark">
+              <span class="ei-remark-preview{% if not c.result_notes %} ei-hidden{% endif %}">{{ c.result_notes }}</span>
+              <button type="button" class="ei-link" onclick="eiRemark(this)">{{ 'Edit' if c.result_notes else 'Add' }}</button>
+              <span class="ei-remark-edit ei-hidden">
+                <input type="text" name="result_notes_{{ c.id }}"
+                       value="{{ c.result_notes or '' }}" class="ei-input ei-remark-input"
+                       placeholder="Remarks" oninput="eiRemarkLive(this)">
+              </span>
+            </td>
+            <td class="ei-old"{% if prev|length > 0 %} title="{{ prev[0][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[0][1] if prev|length > 0 }}</td>
+            <td class="ei-old"{% if prev|length > 1 %} title="{{ prev[1][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[1][1] if prev|length > 1 }}</td>
             <td class="unit" style="text-align:center;font-size:0.72rem;">
-              {{ c.test.unit or '' }}
+              {{ meta.unit }}
             </td>
-            <td class="ref" style="font-size:0.72rem;color:#0a58ca;">
-              {{ rng(c.test, order) or (c.test.normal_range or '') }}
+            <td class="ei-num">{{ '%.2f'|format(meta.min) if meta.min is not none }}</td>
+            <td class="ei-num">{{ '%.2f'|format(meta.max) if meta.max is not none }}</td>
+            <td>
+              <input type="number" name="repeat_{{ c.id }}" min="0" step="1"
+                     value="{{ (cres.no_of_repeat or 0) if cres else 0 }}"
+                     class="ei-input ei-repeat">
             </td>
           </tr>
           {% endfor %}
         </tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            <td>
+              <button type="button" class="ei-btn ei-btn-check" onclick="eiCheck(this)">
+                <i class="bi bi-check2-square"></i> Check Result
+              </button>
+              <span class="ei-check-msg"></span>
+            </td>
+            <td colspan="7">
+              <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
+              <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
+                        class="ei-overall-input" rows="1"
+                        placeholder="Overall Test Remarks / Interpretation (applies to entire test)...">{{ item.result.notes if item.result else '' }}</textarea>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     {% elif fmt not in ('microscopy', 'microscopy_text', 'text_fields', 'pcr', 'pcr_quant', 'molecular', 'histopath', 'histopathology', 'histo') %}
@@ -425,17 +537,25 @@ table[class$="-table"] tbody td {
       <div class="ei-card-hd">
         <i class="bi bi-clipboard2-pulse"></i> Result Entry
       </div>
-      <table class="ei-table">
+      {% set meta = rng_meta(item.test, order) %}
+      {% set prev = (prev_map|default({})).get(((item.test.name or '')|lower)) or [] %}
+      {% set ires = item.result %}
+      <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:38%;">Test Name</th>
-            <th style="width:26%;">Result</th>
-            <th style="width:26%;">Remarks</th>
-            <th style="width:10%;">Unit</th>
+            <th style="width:17%;">Test Name</th>
+            <th style="width:11%;">Result</th>
+            <th style="width:13%;">Remarks</th>
+            <th style="width:8%;" title="Most recent previous result">Old Result</th>
+            <th style="width:8%;" title="Second most recent previous result">Old Result</th>
+            <th style="width:7%;">Unit</th>
+            <th style="width:8%;">Mini Value</th>
+            <th style="width:8%;">Max Value</th>
+            <th style="width:8%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr data-name="{{ item.test.name }}">
             <td class="name">
               {{ item.test.name }}
               <div style="font-size:0.68rem;color:#6c757d;
@@ -446,18 +566,50 @@ table[class$="-table"] tbody td {
             <td>
               <input type="text" name="result_value_{{ item.id }}"
                      value="{{ item.result_value or '' }}"
-                     class="ei-input" placeholder="Enter value" autocomplete="off" autofocus>
+                     class="ei-input ei-result" placeholder="Enter value" autocomplete="off" autofocus
+                     data-min="{{ meta.min if meta.min is not none else '' }}"
+                     data-max="{{ meta.max if meta.max is not none else '' }}">
             </td>
-            <td>
-              <input type="text" name="result_notes_{{ item.id }}"
-                     value="{{ item.result_notes or '' }}"
-                     class="ei-input" placeholder="Remarks">
+            <td class="ei-remark">
+              <span class="ei-remark-preview{% if not item.result_notes %} ei-hidden{% endif %}">{{ item.result_notes }}</span>
+              <button type="button" class="ei-link" onclick="eiRemark(this)">{{ 'Edit' if item.result_notes else 'Add' }}</button>
+              <span class="ei-remark-edit ei-hidden">
+                <input type="text" name="result_notes_{{ item.id }}"
+                       value="{{ item.result_notes or '' }}" class="ei-input ei-remark-input"
+                       placeholder="Remarks" oninput="eiRemarkLive(this)">
+              </span>
             </td>
+            <td class="ei-old"{% if prev|length > 0 %} title="{{ prev[0][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[0][1] if prev|length > 0 }}</td>
+            <td class="ei-old"{% if prev|length > 1 %} title="{{ prev[1][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[1][1] if prev|length > 1 }}</td>
             <td class="unit" style="text-align:center;font-size:0.72rem;">
-              {{ item.test.unit or '' }}
+              {{ meta.unit }}
+            </td>
+            <td class="ei-num">{{ '%.2f'|format(meta.min) if meta.min is not none }}</td>
+            <td class="ei-num">{{ '%.2f'|format(meta.max) if meta.max is not none }}</td>
+            <td>
+              <input type="number" name="repeat_{{ item.id }}" min="0" step="1"
+                     value="{{ (ires.no_of_repeat or 0) if ires else 0 }}"
+                     class="ei-input ei-repeat">
             </td>
           </tr>
         </tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            <td>
+              <button type="button" class="ei-btn ei-btn-check" onclick="eiCheck(this)">
+                <i class="bi bi-check2-square"></i> Check Result
+              </button>
+              <span class="ei-check-msg"></span>
+            </td>
+            <td colspan="7">
+              <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
+              <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
+                        class="ei-overall-input" rows="1"
+                        placeholder="Overall Test Remarks / Interpretation (applies to entire test)...">{{ item.result.notes if item.result else '' }}</textarea>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     {% endif %}
@@ -479,4 +631,138 @@ table[class$="-table"] tbody td {
     </form>
 
 </div>
+
+<script>
+(function(){
+  function _norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
+
+  function _rowValue(table, name){
+    var tr=_findRow(table,name);
+    if(!tr){ return null; }
+    var inp=tr.querySelector('.ei-result');
+    var v=parseFloat(inp?inp.value:'');
+    return isNaN(v)?null:v;
+  }
+
+  function _findRow(table, name){
+    var nn=_norm(name), rows=table.querySelectorAll('tr[data-name]');
+    for(var i=0;i<rows.length;i++){
+      var rn=_norm(rows[i].getAttribute('data-name'));
+      if(rn===nn||rn.indexOf(nn)===0){ return rows[i]; }
+    }
+    return null;
+  }
+
+  window.eiRemark=function(btn){
+    var td=btn.closest('td');
+    var edit=td.querySelector('.ei-remark-edit');
+    var inp=edit.querySelector('input');
+    var wasHidden=edit.classList.contains('ei-hidden');
+    edit.classList.toggle('ei-hidden');
+    if(wasHidden){ inp.focus(); }
+    else{ window.eiRemarkLive(inp); }
+  };
+
+  window.eiRemarkLive=function(inp){
+    var td=inp.closest('td');
+    var prev=td.querySelector('.ei-remark-preview');
+    var btn=td.querySelector('.ei-link');
+    var v=(inp.value||'').trim();
+    if(prev){ prev.textContent=v; prev.classList.toggle('ei-hidden',!v); }
+    if(btn){ btn.textContent=v?'Edit':'Add'; }
+  };
+
+  window.eiCheck=function(btn){
+    var table=btn.closest('table');
+    var msg=btn.parentNode.querySelector('.ei-check-msg');
+    var defs=[];
+    try{ defs=JSON.parse(table.getAttribute('data-calcs')||'[]'); }catch(e){}
+
+    // 1) Auto-calculations (e.g. INR = (PT / Control PT) ^ ISI)
+    defs.forEach(function(d){
+      try{
+        var expr=String(d.formula||'');
+        if(expr.indexOf('{')===-1){ return; }
+        expr=expr.replace(/\{([^}]+)\}/g,function(m,name){
+          var v=_rowValue(table,name);
+          return v===null?'NaN':v;
+        });
+        if(!/^[\d.eE+\-*/()^NaN\s]+$/.test(expr)){ return; }
+        var result=Function('"use strict";return ('+expr.replace(/\^/g,'**')+')')();
+        if(typeof result==='number'&&isFinite(result)){
+          var tr=_findRow(table,d.target);
+          if(tr){
+            var inp=tr.querySelector('.ei-result');
+            if(inp){ inp.value=Math.round(result*100)/100; }
+          }
+        }
+      }catch(e){}
+    });
+
+    // mark calculated rows read-only for manual edits
+    defs.forEach(function(d){
+      if(!d.readonly){ return; }
+      var tr=_findRow(table,d.target);
+      if(tr){ var inp=tr.querySelector('.ei-result'); if(inp){ inp.readOnly=true; } }
+    });
+
+    // 2) Range validation against Mini/Max Value
+    var bad=0, checked=0;
+    table.querySelectorAll('tr[data-name]').forEach(function(tr){
+      var inp=tr.querySelector('.ei-result');
+      if(!inp){ return; }
+      var raw=(inp.value||'').trim();
+      var isBad=false;
+      if(raw!==''){
+        var v=parseFloat(raw);
+        if(!isNaN(v)){
+          checked++;
+          var lo=inp.getAttribute('data-min'), hi=inp.getAttribute('data-max');
+          if(lo!==null&&lo!==''&&v<parseFloat(lo)){ isBad=true; }
+          if(hi!==null&&hi!==''&&v>parseFloat(hi)){ isBad=true; }
+        }
+      }
+      inp.classList.toggle('ei-out',isBad);
+      if(isBad){ bad++; }
+    });
+
+    if(msg){
+      if(bad>0){
+        msg.textContent=bad+' result'+(bad>1?'s':'')+' out of range';
+        msg.style.color='#dc3545';
+      }else if(checked>0){
+        msg.textContent='All '+checked+' result'+(checked>1?'s':'')+' within range';
+        msg.style.color='#198754';
+      }else{
+        msg.textContent='No numeric results to check';
+        msg.style.color='#6c757d';
+      }
+    }
+  };
+
+  // Calculated parameters are read-only from page load
+  document.querySelectorAll('table[data-calcs]').forEach(function(t){
+    var defs=[];
+    try{ defs=JSON.parse(t.getAttribute('data-calcs')||'[]'); }catch(e){}
+    defs.forEach(function(d){
+      if(!d.readonly){ return; }
+      var tr=_findRow(t,d.target);
+      if(tr){ var inp=tr.querySelector('.ei-result'); if(inp){ inp.readOnly=true; } }
+    });
+  });
+
+  // Enter moves to the next Result input (Shift+Enter goes back)
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'){ return; }
+    var inp=e.target;
+    if(!inp||!inp.classList||!inp.classList.contains('ei-result')){ return; }
+    e.preventDefault();
+    var table=inp.closest('table');
+    if(!table){ return; }
+    var inputs=[].slice.call(table.querySelectorAll('.ei-result:not([readonly])'));
+    var i=inputs.indexOf(inp), next=e.shiftKey?inputs[i-1]:inputs[i+1];
+    if(next){ next.focus(); next.select&&next.select(); }
+  });
+})();
+</script>
 {% endblock %}

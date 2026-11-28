@@ -85,8 +85,9 @@ def _culture_block(item, result, ab_rows, width=None, order=None):
         return _fmt_dt_pretty(dt) or '-'
     _dt_txt = ''
     if order is not None:
+        from .base import _reporting_dt as _rdt
         _dt_txt = (f'<b>Collection Date:</b> {_fmt_dt(getattr(order, "created_at", None))}<br/>'
-                   f'<b>Reporting Date:</b> {_fmt_dt(getattr(order, "reported_at", None))}')
+                   f'<b>Reporting Date:</b> {_fmt_dt(_rdt(order, [item]))}')
     _dt_para = Paragraph(_dt_txt, ParagraphStyle('CulDt', parent=styles['Normal'],
                            alignment=2, fontSize=7, leading=9))
     _title_txt = '<br/>'.join(_titles) if _titles else ''

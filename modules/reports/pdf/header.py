@@ -390,8 +390,16 @@ def draw_letterhead_on_canvas(canvas, doc):
 # ============================================================
 # Continuation-page header (thin strip) — drawn by onLaterPages
 # ============================================================
-def draw_continuation_header(canvas, doc, order=None, show_header=True):
-    """Full branded header + patient box on pages 2+, aligned to TOP_LATER."""
+def draw_continuation_header(canvas, doc, order=None, show_header=True,
+                             content_top_pt=None):
+    """Full branded header + patient box, aligned to the frame content top.
+
+    content_top_pt: y-coordinate (points, bottom-left origin) of the top of
+    the text frame. When given, the whole letterhead+patient-box block is
+    bottom-anchored a few points above it — the reserved top strip is sized
+    for the tallest patient box, so top-anchoring would leave dead space
+    between the box and the report body on shorter boxes.
+    """
     from reportlab.lib.units import mm
     from reportlab.lib import colors
     from .branding import _get_lab
@@ -411,8 +419,26 @@ def draw_continuation_header(canvas, doc, order=None, show_header=True):
     TOP_LATER_pt = 48 * mm
     # Top of usable content area:
     content_top = page_h - TOP_LATER_pt
-    # Cursor starts just above content_top; we build DOWNWARD visually upward.
-    cursor = page_h - 4 * mm   # small outer top padding
+    cursor_top = page_h - 4 * mm   # small outer top padding
+    cursor = cursor_top
+
+    # Bottom-anchor the block when the caller tells us where content starts.
+    if content_top_pt is not None:
+        try:
+            _hh = (_header_table(content_w).wrap(content_w, page_h)[1]
+                   if show_header else 0.0)
+        except Exception:
+            _hh = 12 * mm if show_header else 0.0
+        try:
+            from .patient_box import _patient_info_table as _pbit
+            _ph = (_pbit(order, content_w).wrap(content_w, page_h)[1]
+                   if order is not None else 0.0)
+        except Exception:
+            _ph = 20 * mm if order is not None else 0.0
+        _block_h = _hh + (2 * mm if show_header else 0.0) + _ph
+        _anchored_top = content_top_pt + 3.0 + _block_h  # 3pt gap above frame
+        if _anchored_top <= cursor_top:
+            cursor = _anchored_top
 
     canvas.saveState()
 

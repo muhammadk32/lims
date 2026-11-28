@@ -93,7 +93,8 @@ table.rep-table th {
 }
 table.rep-table td {
   padding: 5px 8px;
-  border: 1px solid #adb5bd;
+  border: none;
+  border-bottom: 1px solid #dee2e6;
   vertical-align: top;
   font-size: 9.5pt;
 }
@@ -323,6 +324,11 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% set _items = items_override if items_override is defined and items_override is not none else order.top_level_items %}
   {% set is_single_pcr = (_items|length == 1 and (_items[0].test.result_format or '')|lower in ('pcr','pcr_quant','molecular')) %}
   {% set _first_fmt = (_items[0].test.result_format or '')|lower if _items else '' %}
+  {% set nsr = namespace(v=false) %}
+  {% for _it in _items %}
+    {% if _it.result and _it.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}
+    {% for _ch in _it.children %}{% if _ch.result and _ch.result.no_of_repeat %}{% set nsr.v=true %}{% endif %}{% endfor %}
+  {% endfor %}
 
   {# ============ TITLE (hidden on PCR pages) ============ #}
   {% if _first_fmt not in ('pcr','pcr_quant','molecular') %}
@@ -351,10 +357,11 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
           <table class="rep-table">
             <thead>
               <tr>
-                <th style="width: 25%;">Test</th>
-                <th style="width: 25%;">Reference Range</th>
-                <th style="width: 25%;">Unit</th>
-                <th style="width: 25%;">Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
+                <th style="width: 28%;">Test</th>
+                <th style="width: 24%;">Reference Range</th>
+                <th style="width: 14%;">Unit</th>
+                <th style="width: 24%;">Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
+                {% if nsr.v %}<th style="width: 10%;">Repeat</th>{% endif %}
               </tr>
             </thead>
             <tbody>
@@ -364,7 +371,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {# MODE A / C: show report_name band #}
         {% if _open and not is_single_pcr and (ns.std_table_open or _is_qual_panel) and rn and mode in ('A','C') and rn != ns.last_report %}
           <tr class="rep-name-row">
-            <td colspan="{{ 2 if _is_qual_panel else 4 }}" style="background:#e2e8f0; font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:6px 8px; border:1px solid #adb5bd;">{{ rn }}</td>
+            <td colspan="{{ 2 if _is_qual_panel else (5 if nsr.v else 4) }}" style="background:#e2e8f0; font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:6px 8px; border:1px solid #adb5bd;">{{ rn }}</td>
           </tr>
           {% set ns.last_report = rn %}
         {% endif %}
@@ -372,7 +379,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {# MODE B / C: also show category (department) if changed #}
         {% if _open and not is_single_pcr and (ns.std_table_open or _is_qual_panel) and cat and mode in ('B','C') and cat != ns.last_cat %}
           <tr class="panel-title">
-            <td colspan="{{ 2 if _is_qual_panel else 4 }}">{{ cat }}</td>
+            <td colspan="{{ 2 if _is_qual_panel else (5 if nsr.v else 4) }}">{{ cat }}</td>
           </tr>
           {% set ns.last_cat = cat %}
         {% endif %}
@@ -398,10 +405,15 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                 </td>
               </tr>
             {% endfor %}
+            {% if item.result and item.result.notes %}
+              <tr class="child">
+                <td colspan="2"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
+              </tr>
+            {% endif %}
             </tbody></table>
           {% else %}
             <tr class="panel-title">
-              <td colspan="4">{{ item.test.name }}</td>
+              <td colspan="{{ 5 if nsr.v else 4 }}">{{ item.test.name }}</td>
             </tr>
             {% for child in item.children %}
               <tr class="child">
@@ -412,8 +424,14 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                   {% if child.result_value %}{{ child.result_value }}{% else %}—{% endif %}
                   {% if child.result_notes %}<div class="notes">{{ child.result_notes }}</div>{% endif %}
                 </td>
+                {% if nsr.v %}<td>{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
             {% endfor %}
+            {% if item.result and item.result.notes %}
+              <tr class="child">
+                <td colspan="{{ 5 if nsr.v else 4 }}"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
+              </tr>
+            {% endif %}
           {% endif %}
         {% else %}
           <tr>
@@ -424,7 +442,13 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               {% if item.result_value %}{{ item.result_value }}{% else %}—{% endif %}
               {% if item.result_notes %}<div class="notes">{{ item.result_notes }}</div>{% endif %}
             </td>
+            {% if nsr.v %}<td>{{ item.result.no_of_repeat if item.result and item.result.no_of_repeat else '—' }}</td>{% endif %}
           </tr>
+          {% if item.result and item.result.notes %}
+            <tr>
+              <td colspan="{{ 5 if nsr.v else 4 }}"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
+            </tr>
+          {% endif %}
         {% endif %}
       {% endfor %}
     {% if ns.std_table_open %}

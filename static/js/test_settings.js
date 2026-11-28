@@ -378,14 +378,58 @@ window.TestSettings = (function () {
       });
     });
 
+    const emptyEl = document.getElementById('paramSearchEmpty');
+    const clearBtn = document.getElementById('paramSearchClear');
+    const searchBtn = document.getElementById('paramSearchBtn');
+
+    function applyFilter() {
+      const q = (search ? search.value : '').toLowerCase().trim();
+      let visible = 0;
+
+      list.querySelectorAll('.param-item').forEach(item => {
+        const cb = item.querySelector('.param-checkbox');
+        const hay = (item.dataset.search || '') + ' ' + (item.textContent || '');
+        const match = !q || hay.toLowerCase().includes(q);
+        // Keep already-selected parameters visible & accessible while searching
+        const show = match || (cb && cb.checked);
+        item.classList.toggle('hidden', !show);
+        if (show) visible++;
+      });
+
+      // Show "no matches" only when nothing is visible for a non-empty query
+      if (emptyEl) {
+        emptyEl.classList.toggle('d-none', !(q && visible === 0));
+      }
+      if (clearBtn) {
+        clearBtn.style.display = q ? '' : 'none';
+      }
+    }
+
     if (search) {
-      search.addEventListener('input', e => {
-        const q = (e.target.value || '').toLowerCase().trim();
-        list.querySelectorAll('.param-item').forEach(item => {
-          const hay = item.dataset.search || '';
-          const match = !q || hay.includes(q);
-          item.classList.toggle('hidden', !match);
-        });
+      search.addEventListener('input', applyFilter);
+      // Prevent Enter from submitting the parent panel form
+      search.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyFilter();
+        }
+      });
+    }
+
+    if (searchBtn) {
+      searchBtn.addEventListener('click', () => {
+        if (search) search.focus();
+        applyFilter();
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (search) {
+          search.value = '';
+          search.focus();
+        }
+        applyFilter();
       });
     }
 

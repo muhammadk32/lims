@@ -78,6 +78,14 @@ def create_app(config_name=None):
             return '-'
         return _clean_range(raw)
 
+    @app.template_global()
+    def rng_meta(test, order):
+        try:
+            from modules.tests.ranges import range_meta_for_order
+            return range_meta_for_order(test, order)
+        except Exception:
+            return {'min': None, 'max': None, 'unit': '', 'text': ''}
+
     _QUALITATIVE_TERMS = {
         'negative', 'positive', 'reactive', 'non reactive', 'nonreactive',
         'detected', 'not detected', 'borderline', 'equivocal',

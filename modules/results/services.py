@@ -104,6 +104,10 @@ def save_order_results(order, form, user):
     if order.all_results_done and order.status != OrderStatus.COMPLETED:
         order.status = OrderStatus.COMPLETED
 
+    # Stamp a reporting time if none exists yet (see save_item_result).
+    if not order.reported_at:
+        order.reported_at = datetime.utcnow()
+
     db.session.commit()
     log_action(
         'result', 'order', order.id,
@@ -314,6 +318,124 @@ def _save_culture_fields(form, order):
 # ============================================================
 # PER-TEST save (used by /results/item/<id>)
 # ============================================================
+def _set_repeat_count(order_item, raw):
+    """Persist the Test Repeat count on the item's Result row."""
+    from .models import Result
+    try:
+        n = int(str(raw if raw is not None else '').strip() or '0')
+    except (TypeError, ValueError):
+        n = 0
+    r = Result.query.filter_by(order_item_id=order_item.id).first()
+    if r is None:
+        if not n:
+            return
+        r = Result(order_item_id=order_item.id)
+        db.session.add(r)
+    r.no_of_repeat = n or None
+
+
+def get_calc_defs(item):
+    """Calculated-parameter definitions for the entry grid's Check Result.
+
+    Returns [{'target','formula','readonly'}] where formula uses
+    {Parameter Name} placeholders resolved from test_parameters rows
+    belonging to the panel (or standalone) test and its children.
+    Only formulas that reference other parameters ({id}) are returned.
+    """
+    import re
+    from modules.tests.models import TestParameter
+
+    if not item or not getattr(item, 'test', None):
+        return []
+    test_ids = {item.test_id}
+    test_ids.update(c.test_id for c in (item.children or []) if c.test_id)
+    test_ids.discard(None)
+    if not test_ids:
+        return []
+    try:
+        params = (TestParameter.query
+                  .filter(TestParameter.test_id.in_(test_ids))
+                  .filter(TestParameter.formula.isnot(None))
+                  .filter(TestParameter.formula != '')
+                  .all())
+    except Exception:
+        return []
+    if not params:
+        return []
+
+    name_by_id = {p.id: (p.report_name or p.name or '') for p in params}
+    ref_ids = set()
+    for p in params:
+        for m in re.findall(r'\{(\d+)\}', p.formula or ''):
+            ref_ids.add(int(m))
+    missing = [i for i in ref_ids if i not in name_by_id]
+    if missing:
+        try:
+            for p in TestParameter.query.filter(TestParameter.id.in_(missing)).all():
+                name_by_id[p.id] = (p.report_name or p.name or '')
+        except Exception:
+            pass
+
+    defs = []
+    for p in params:
+        formula = (p.formula or '').strip()
+        if '{' not in formula:
+            continue
+        target = (p.report_name or p.name or '').strip()
+        if not target:
+            continue
+        expr = re.sub(
+            r'\{(\d+)\}',
+            lambda m: '{%s}' % (name_by_id.get(int(m.group(1))) or '0'),
+            formula,
+        )
+        defs.append({
+            'target': target,
+            'formula': expr,
+            'readonly': not bool(getattr(p, 'is_editable', True)),
+        })
+    return defs
+
+
+def ensure_panel_children(item):
+    """Add missing child OrderItems for the panel's current parameters.
+
+    Order items snapshot the panel's parameters at registration time. When a
+    panel's parameter list changes later (e.g. the panel's own "main test"
+    row is added), existing orders would never show the new row. This lazily
+    appends any parameter that has no child OrderItem yet — additive only:
+    it never deletes, reorders, or touches children that already have results.
+    Display order always follows the live PanelParameter.sort_order via
+    sorted_children in the route, so reordering needs no data fix.
+    """
+    if item.is_child or not (item.test and item.test.is_panel):
+        return
+    from modules.tests.models import PanelParameter
+    links = (PanelParameter.query
+             .filter_by(panel_id=item.test_id)
+             .order_by(PanelParameter.sort_order.asc(), PanelParameter.id.asc())
+             .all())
+    if not links:
+        return
+    existing = {c.test_id for c in item.children}
+    next_sort = max([(c.sort_order or 0) for c in item.children] or [-1]) + 1
+    added = False
+    for link in links:
+        if link.test_id in existing:
+            continue
+        db.session.add(OrderItem(
+            order_id=item.order_id,
+            test_id=link.test_id,
+            price=0.0,
+            parent_item_id=item.id,
+            sort_order=next_sort,
+        ))
+        next_sort += 1
+        added = True
+    if added:
+        db.session.commit()
+
+
 def save_item_result(item, form, user):
     """Save values for one OrderItem. If it's a panel, save each child
     and CLEAR the panel's own correction flag once children are re-filled.
@@ -352,13 +474,20 @@ def save_item_result(item, form, user):
         any_saved = False
         for child in item.children:
             key = f'result_value_{child.id}'
+            notes_key = f'result_notes_{child.id}'
+            rep_key = f'repeat_{child.id}'
+            if key not in form and notes_key not in form and rep_key not in form:
+                continue
+            if notes_key in form:
+                child.result_notes = (form.get(notes_key) or '').strip() or None
+            if rep_key in form:
+                _set_repeat_count(child, form.get(rep_key))
             if key not in form:
                 continue
             val = (form.get(key) or '').strip() or None
             if val is None:
                 continue
             child.result_value = val
-            child.result_notes = (form.get(f'result_notes_{child.id}') or '').strip() or None
             child.correction_note = None
             child.correction_at = None
             child.correction_by_id = None
@@ -370,6 +499,9 @@ def save_item_result(item, form, user):
             item.correction_at = None
             item.correction_by_id = None
     else:
+        rep_key = f'repeat_{item.id}'
+        if rep_key in form:
+            _set_repeat_count(item, form.get(rep_key))
         key = f'result_value_{item.id}'
         if key in form:
             val = (form.get(key) or '').strip() or None
@@ -379,6 +511,16 @@ def save_item_result(item, form, user):
                 item.correction_note = None
                 item.correction_at = None
                 item.correction_by_id = None
+
+    # Overall test-level remarks (footer field) -> Result.notes on the
+    # parent order-item's Result row. Applies to panels and standalone tests.
+    on_key = f'overall_notes_{item.id}'
+    if on_key in form:
+        r = Result.query.filter_by(order_item_id=item.id).first()
+        if r is None:
+            r = Result(order_item_id=item.id)
+            db.session.add(r)
+        r.notes = (form.get(on_key) or '').strip() or None
 
     # Mirror saved values into Result table so PDFs render them
     if item.has_children:
@@ -408,6 +550,11 @@ def save_item_result(item, form, user):
 
     if order.all_results_done and order.status not in (OrderStatus.APPROVED, OrderStatus.CORRECTION):
         order.status = OrderStatus.COMPLETED
+
+    # Stamp a reporting time if none exists yet, so report PDFs never
+    # show 'Reporting Date: -' for orders saved before approval.
+    if not order.reported_at:
+        order.reported_at = now
 
     db.session.commit()
     log_action('result', 'order_item', item.id,

@@ -600,11 +600,16 @@ def edit_test(test_id):
             if test.is_outsourced else None
         )
 
+        test_type = (request.form.get('test_type') or 'single').strip().lower()
+        test.is_panel = (test_type == 'panel')
+
         db.session.commit()
 
         log_action('update', 'test', test.id, f'Updated test {test.code}')
 
         flash('Test updated.', 'success')
+        if test.is_panel:
+            return redirect(url_for('test_settings.panel_edit', panel_id=test.id))
         return redirect(url_for('tests.view_test', test_id=test.id))
 
     return render_template('tests/form.html', test=test, categories=categories, form={}, ranges=test.reference_ranges or [], labs=_labs_for_test_form())

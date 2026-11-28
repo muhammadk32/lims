@@ -41,7 +41,7 @@ def _draw_page_bottom(canvas, doc, dept_ids=None):
 
     canvas.saveState()
 
-    page_width, page_height = A4
+    page_width, page_height = getattr(doc, 'pagesize', None) or A4
 
     # --- Column X positions (measured from referral PDF) ---
     # Spread signature columns evenly across the A4 page width

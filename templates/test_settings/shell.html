@@ -3,7 +3,7 @@
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/test_settings.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/test_settings.css') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/test_settings_theme.css') }}">
 {% endblock %}

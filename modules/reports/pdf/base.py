@@ -34,6 +34,52 @@ def _fmt_dt(dt, fmt='%Y-%m-%d %H:%M'):
             return '—'
 
 
+def _reporting_dt(order, items=None):
+    """Best 'Reporting Date' timestamp for a report block.
+
+    Uses the latest of: order.reported_at (approval stamp), each included
+    top-level item's verified_at / updated_at, its Result.entered_at /
+    updated_at, and the same for panel children. Falls back to now() so the
+    report never prints '-'.
+    """
+    cands = []
+    rep = getattr(order, 'reported_at', None)
+    if rep:
+        cands.append(rep)
+    its = list(items) if items else list(getattr(order, 'top_level_items', None) or [])
+    try:
+        from modules.results.models import Result
+        for it in its:
+            for obj in [it] + list(getattr(it, 'children', None) or []):
+                oid = getattr(obj, 'id', None)
+                if oid is None:
+                    continue
+                for attr in ('verified_at', 'updated_at'):
+                    v = getattr(obj, attr, None)
+                    if v:
+                        cands.append(v)
+                try:
+                    r = Result.query.filter_by(order_item_id=oid).first()
+                except Exception:
+                    r = None
+                if r is not None:
+                    for attr in ('entered_at', 'updated_at'):
+                        v = getattr(r, attr, None)
+                        if v:
+                            cands.append(v)
+    except Exception:
+        pass
+    if not cands:
+        return _now()
+    try:
+        return max(cands, key=lambda d: d.timestamp())
+    except Exception:
+        try:
+            return max(cands)
+        except Exception:
+            return _now()
+
+
 def _fmt_dt_pretty(dt):
     """Pretty-format a datetime in the lab timezone (e.g. 19-Sep-2026 01:11 PM)."""
     if not dt:

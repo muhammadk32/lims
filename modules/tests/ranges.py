@@ -300,3 +300,54 @@ def critical_for_order(test, value, order):
     _, is_crit = evaluate_for_order(test, value, order)
     return is_crit
 
+
+# ===== Entry-grid helpers: numeric bounds + unit =====
+
+_RANGE_PAIR_RE  = re.compile(r'(-?\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(-?\d+(?:\.\d+)?)', re.IGNORECASE)
+_RANGE_UPPER_RE = re.compile(r'<\s*=?\s*(-?\d+(?:\.\d+)?)')
+_RANGE_LOWER_RE = re.compile(r'>\s*=?\s*(-?\d+(?:\.\d+)?)')
+
+
+def parse_range_bounds(text):
+    """Extract (min, max) floats from a reference-range string.
+
+    Handles '13.5 - 17.5', '< 200', '> 5', 'to' separators and HTML
+    debris. Returns (None, None) when no numeric bound is found.
+    """
+    if not text:
+        return None, None
+    s = re.sub(r'<[^>]*>', ' ', str(text))
+    s = re.sub(r'\s+', ' ', s)
+    m = _RANGE_PAIR_RE.search(s)
+    if m:
+        return _to_float(m.group(1)), _to_float(m.group(2))
+    hi = _RANGE_UPPER_RE.search(s)
+    if hi:
+        return None, _to_float(hi.group(1))
+    lo = _RANGE_LOWER_RE.search(s)
+    if lo:
+        return _to_float(lo.group(1)), None
+    return None, None
+
+
+def range_meta_for_order(test, order):
+    """Return {'min','max','unit','text'} for the result-entry grid.
+
+    min/max are parsed from the patient's resolved reference range;
+    unit prefers the matched TestReferenceRange.unit, then test.unit.
+    """
+    text = resolve_range_for_order(test, order) or ''
+    lo, hi = parse_range_bounds(text)
+    unit = ''
+    patient = getattr(order, 'patient', None) if order is not None else None
+    if patient is not None:
+        try:
+            r = pick_range_for_patient(test, patient)
+            if r is not None and getattr(r, 'unit', None):
+                unit = r.unit
+        except Exception:
+            unit = ''
+    if not unit:
+        unit = getattr(test, 'unit', '') or ''
+    return {'min': lo, 'max': hi, 'unit': unit, 'text': text}
+

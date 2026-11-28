@@ -259,7 +259,7 @@
 .param-item.checked {
   background: color-mix(in srgb, var(--brand-primary, #0d6efd) 10%, transparent);
 }
-.param-item.hidden { display: none; }
+.param-item.hidden { display: none !important; }
 .param-order-badge {
   background: var(--brand-primary, #0d6efd);
   color: #fff;

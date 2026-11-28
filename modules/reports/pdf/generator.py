@@ -161,7 +161,7 @@ def generate_report_pdf(order, item_id=None, extra_story=None, skip_footer=False
 
     story.append(KeepTogether([_patient_info_table(order, _story_w)]))
     story.append(NextPageTemplate('Later'))    # page 2+ uses 'Later' template
-    story.append(Spacer(1, 1 * mm))
+    story.append(Spacer(1, 0.8 * mm))
 
     # Build previous-results map for this patient (last 2 prior visits)
     previous_map = {}
@@ -211,7 +211,9 @@ def generate_report_pdf(order, item_id=None, extra_story=None, skip_footer=False
         _draw_page_bottom(canvas, doc, _dept_ids if _dept_ids else None)
 
     def _on_later(canvas, doc):
-        draw_continuation_header(canvas, doc, order, show_header=_hdr_on)
+        draw_continuation_header(
+            canvas, doc, order, show_header=_hdr_on,
+            content_top_pt=PAGE[1] - TOP_LATER - 6)  # 6pt frame top padding
         _draw_page_bottom(canvas, doc, _dept_ids if _dept_ids else None)
 
     doc.addPageTemplates([
@@ -357,7 +359,7 @@ def generate_batch_pdf(order_items) -> io.BytesIO:
                 inner.append(_EdgeMarker(idx, 'top', markers))
             inner.extend(hdr)
             out.append(KeepTogether(inner))
-        out.append(Spacer(1, 1 * mm))
+        out.append(Spacer(1, 0.8 * mm))
 
         # ---- previous-results map (last 2 prior visits) ----
         previous_map, date_labels = {}, []
@@ -477,12 +479,33 @@ def generate_batch_pdf(order_items) -> io.BytesIO:
         print('  owner:', owner)
 
     # ---- Pass 2: final build with canvas headers ----
+    # Signature filtering must match the single-test report: each page's
+    # footer shows the signatures for the departments of the report that
+    # owns that page — not the union of every selected item (which can
+    # overflow the 4-column signature grid and clip off the page).
+    _dept_cache = {}
+
+    def _dept_ids_for(idx):
+        if idx not in _dept_cache:
+            try:
+                _dept_cache[idx] = _signature_dept_ids(order_items[idx][1])
+            except Exception:
+                _dept_cache[idx] = set()
+        return _dept_cache[idx] or None
+
     def _on_page(canvas, doc):
         idx = owner.get(canvas.getPageNumber())
         if idx is not None:
             draw_continuation_header(
-                canvas, doc, order_items[idx][0], show_header=_hdr_on)
-        _draw_page_bottom(canvas, doc, dept_ids if dept_ids else None)
+                canvas, doc, order_items[idx][0], show_header=_hdr_on,
+                content_top_pt=content_top_y)
+        # The measure pass used the identical story (markers are zero-size),
+        # so its page count is the final one — lets the footer print
+        # "Page X of Y" correctly.
+        canvas._total_pages = n_pages
+        _draw_page_bottom(
+            canvas, doc,
+            _dept_ids_for(idx) if idx is not None else (dept_ids or None))
 
     buffer = io.BytesIO()
     doc2 = _make_doc(buffer)
