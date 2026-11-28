@@ -36,6 +36,11 @@ def create_app(config_name=None):
         return base64.b64encode(buf.getvalue()).decode('ascii')
 
 
+    @app.template_global()
+    def now_dt():
+        from datetime import datetime
+        return datetime.now()
+
     # ===== Phase 3: reference ranges Jinja helper =====
     from modules.tests.ranges import resolve_range_for_order as _rrfo
     import re as _re
@@ -72,6 +77,87 @@ def create_app(config_name=None):
         except Exception:
             return '-'
         return _clean_range(raw)
+
+    _QUALITATIVE_TERMS = {
+        'negative', 'positive', 'reactive', 'non reactive', 'nonreactive',
+        'detected', 'not detected', 'borderline', 'equivocal',
+        'indeterminate', 'invalid', 'weak positive', 'weak negative',
+        'weakly positive', 'weakly negative', 'weakly reactive',
+        'weakly non reactive', 'weakly nonreactive',
+        'negative positive', 'positive negative',
+    }
+    _NON_TABULAR_FORMATS = {
+        'pcr', 'pcr_quant', 'molecular', 'culture', 'culture_sensitivity',
+        'histopath', 'histopathology', 'histo', 'microscopy',
+    }
+
+    def _qualitative_norm(value):
+        return _re.sub(
+            r'\s+', ' ',
+            _re.sub(r'[^a-z0-9]+', ' ', str(value or '').lower())
+        ).strip()
+
+    def _is_qualitative_value(value):
+        norm = _qualitative_norm(value)
+        if not norm:
+            return False
+        if norm in _QUALITATIVE_TERMS:
+            return True
+        parts = [p for p in _re.split(r'[/,;|]+', str(value or '')) if p.strip()]
+        return bool(parts) and all(
+            _qualitative_norm(part) in _QUALITATIVE_TERMS for part in parts
+        )
+
+    def _emptyish_report_value(value):
+        if value is None:
+            return True
+        s = str(value).strip()
+        if not s or s.lower() in {'-', '—', '–', '―', 'n/a', 'na', 'none'}:
+            return True
+        return _is_qualitative_value(s)
+
+    @app.template_global()
+    def is_qualitative_panel(panel, order):
+        """True when every rendered child looks like a qualitative result."""
+        panel_test = getattr(panel, 'test', None)
+        panel_fmt = (getattr(panel_test, 'result_format', '') or '').lower()
+        if panel_fmt in _NON_TABULAR_FORMATS:
+            return False
+
+        children = getattr(panel, 'children', panel)
+        try:
+            rows = [c for c in children if getattr(c, 'test', None)]
+        except TypeError:
+            return False
+        if not rows:
+            return False
+
+        for child in rows:
+            test = child.test
+            fmt = (getattr(test, 'result_format', '') or '').lower()
+            if fmt in _NON_TABULAR_FORMATS:
+                return False
+            if fmt == 'qualitative' or _is_qualitative_value(
+                    getattr(child, 'result_value', None)):
+                continue
+            try:
+                range_text = _clean_range(_rrfo(test, order))
+            except Exception:
+                range_text = '-'
+            if (_emptyish_report_value(getattr(test, 'unit', None))
+                    and _emptyish_report_value(range_text)):
+                continue
+            return False
+        return True
+
+    @app.template_global()
+    def trend_svg(tr):
+        try:
+            from markupsafe import Markup
+            from modules.reports.trends import render_trend_svg
+            return Markup(render_trend_svg(tr))
+        except Exception:
+            return ''
 
     # ===== Phase 4: critical-aware flag helper =====
     from modules.tests.ranges import evaluate_for_order as _efo

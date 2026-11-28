@@ -34,7 +34,7 @@
           <tr>
             <td class="text-muted small">{{ p.created_at | localtime }}</td>
             <td><code>{{ p.order.order_code }}</code></td>
-            <td>{{ p.order.patient.full_name }}</td>
+            <td>{{ p.order.patient_display_name }}</td>
             <td><span class="badge bg-info text-dark">{{ p.method_label }}</span></td>
             <td class="small">{{ p.reference or '—' }}</td>
             <td class="small">{{ p.received_by.full_name if p.received_by else '—' }}</td>

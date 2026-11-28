@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}Duties — {{ user.full_name }} — LabMS{% endblock %}
+
+{% block head %}
+<style>
+.up-page { max-width: 1100px; margin: 0 auto; padding: 10px 20px 40px; }
+.up-header {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  border-bottom: 2px solid #212529; padding-bottom: 8px;
+  margin-bottom: 14px; flex-wrap: wrap; gap: 8px;
+}
+.up-title { font-size: 1.15rem; font-weight: 700; margin: 0; text-transform: uppercase; }
+.up-subtitle { font-size: 0.78rem; color: #6c757d; margin-top: 2px; }
+.up-back { font-size: 0.78rem; }
+
+.up-role-badge {
+  display: inline-block; padding: 2px 10px; font-size: 0.68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.04em; color: #fff;
+  background: #0d6efd; border-radius: 0;
+}
+
+/* Mode selection */
+.up-mode {
+  border: 1.5px solid #212529; background: #fff; padding: 12px 16px;
+  margin-bottom: 14px; display: flex; gap: 24px; flex-wrap: wrap; align-items: center;
+}
+.up-mode label { font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+.up-mode .form-check-input { margin-right: 6px; }
+.up-mode-hint { font-size: 0.74rem; color: #6c757d; }
+
+/* Duty groups */
+.up-group {
+  border: 1.5px solid #212529; margin-bottom: 12px; background: #fff;
+}
+.up-group-head {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #f1f3f5; border-bottom: 1.5px solid #212529;
+  padding: 7px 12px;
+}
+.up-group-title { font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.up-group-all { font-size: 0.72rem; }
+.up-group-all a { cursor: pointer; color: #0d6efd; text-decoration: none; font-weight: 600; }
+.up-group-all a:hover { text-decoration: underline; }
+
+.up-duties {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0;
+}
+.up-duty {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 9px 12px; border-bottom: 1px solid #e9ecef;
+}
+.up-duty:nth-child(odd) { background: #fafbfc; }
+.up-duty input[type="checkbox"] { margin-top: 3px; }
+.up-duty .duty-label { font-weight: 600; font-size: 0.8rem; display: block; }
+.up-duty .duty-desc { font-size: 0.72rem; color: #6c757d; display: block; margin-top: 1px; }
+.up-duty input:disabled + span .duty-label { color: #adb5bd; }
+
+.up-footer {
+  display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;
+}
+.up-btn {
+  display: inline-block; padding: 6px 18px; font-size: 0.78rem; font-weight: 700;
+  border: 1px solid #212529; background: #fff; color: #212529;
+  text-decoration: none; cursor: pointer; text-transform: uppercase; letter-spacing: 0.03em;
+}
+.up-btn-primary { background: #198754; border-color: #198754; color: #fff; }
+.up-btn-primary:hover { background: #146c43; color: #fff; }
+.up-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.up-note {
+  border: 1px solid #0dcaf0; background: #e7f6fb; color: #055160;
+  padding: 8px 12px; font-size: 0.76rem; margin-bottom: 14px;
+}
+.up-count { font-size: 0.74rem; color: #6c757d; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="up-page">
+
+  <div class="up-header">
+    <div>
+      <h1 class="up-title"><i class="bi bi-list-check"></i> Duties &amp; Permissions</h1>
+      <div class="up-subtitle">
+        {{ user.full_name }}
+        <code>{{ user.username }}</code>
+        &nbsp;·&nbsp; <span class="up-role-badge">{{ role_labels.get(user.role, user.role) }}</span>
+      </div>
+    </div>
+    <div class="up-back">
+      <a href="{{ url_for('users.list_users') }}" class="up-btn">&larr; Back to Users</a>
+    </div>
+  </div>
+
+  {% if is_admin %}
+  <div class="up-note">
+    <i class="bi bi-info-circle"></i>
+    <strong>Administrator</strong> accounts always have every duty — no assignment needed.
+  </div>
+  {% else %}
+
+  <form method="POST" id="dutiesForm">
+
+    {# ---------- Mode ---------- #}
+    <div class="up-mode">
+      <label>
+        <input type="radio" name="mode" value="defaults" {% if mode == 'defaults' %}checked{% endif %}
+               onchange="toggleMode()">
+        Role defaults
+      </label>
+      <span class="up-mode-hint">Use the standard duty set for <strong>{{ role_labels.get(user.role, user.role) }}</strong>.</span>
+
+      <label>
+        <input type="radio" name="mode" value="custom" {% if mode == 'custom' %}checked{% endif %}
+               onchange="toggleMode()">
+        Custom duties
+      </label>
+      <span class="up-mode-hint">Manually tick the duties this user may perform.</span>
+
+      <span class="up-count" id="permCount"></span>
+    </div>
+
+    {# ---------- Duty groups ---------- #}
+    <div id="dutiesBox">
+      {% for group in groups %}
+      <div class="up-group">
+        <div class="up-group-head">
+          <span class="up-group-title">{{ group.label }}</span>
+          <span class="up-group-all">
+            <a onclick="groupAll('{{ group.key }}', true)">All</a> ·
+            <a onclick="groupAll('{{ group.key }}', false)">None</a>
+          </span>
+        </div>
+        <div class="up-duties">
+          {% for key, label, desc in group.duties %}
+          <label class="up-duty">
+            <input type="checkbox" name="perm" value="{{ key }}"
+                   class="perm-check g-{{ group.key }}"
+                   {% if key in effective %}checked{% endif %}
+                   onchange="updateCount()">
+            <span>
+              <span class="duty-label">{{ label }}</span>
+              <span class="duty-desc">{{ desc }}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="up-footer">
+      <a href="{{ url_for('users.list_users') }}" class="up-btn">Cancel</a>
+      <button type="submit" class="up-btn up-btn-primary">
+        <i class="bi bi-check-lg"></i> Save Duties
+      </button>
+    </div>
+
+  </form>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleMode() {
+  var custom = document.querySelector('input[name="mode"][value="custom"]').checked;
+  document.getElementById('dutiesBox').style.opacity = custom ? '1' : '0.45';
+  document.querySelectorAll('.perm-check').forEach(function(cb) {
+    cb.disabled = !custom;
+  });
+  updateCount();
+}
+
+function groupAll(groupKey, state) {
+  document.querySelectorAll('.g-' + groupKey).forEach(function(cb) {
+    cb.checked = state;
+  });
+  updateCount();
+}
+
+function updateCount() {
+  var el = document.getElementById('permCount');
+  if (!el) return;
+  var n = document.querySelectorAll('.perm-check:checked').length;
+  var custom = document.querySelector('input[name="mode"][value="custom"]').checked;
+  el.textContent = custom ? (n + ' dut' + (n === 1 ? 'y' : 'ies') + ' selected') : '';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  toggleMode();
+});
+</script>
+{% endblock %}

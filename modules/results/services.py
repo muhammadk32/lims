@@ -178,9 +178,9 @@ def save_pcr_result(item, form, user):
     Reads prefixed form keys written by results/_pcr_block.html:
       pcr_result_type_{item.id}, pcr_specimen_{item.id},
       pcr_result_value_{item.id}, pcr_viral_load_{item.id},
-      pcr_no_of_repeat_{item.id}, pcr_method_html_{item.id},
-      pcr_suggestion_html_{item.id}, pcr_interpretation_html_{item.id},
-      pcr_comments_html_{item.id}
+      pcr_no_of_repeat_{item.id}, pcr_notes_{item.id}
+    Method/Suggestion/Interpretation/Comments come from the PCR
+    Template page (PcrTemplate) and are not entered per result.
     """
     from .models import Result
     from datetime import datetime
@@ -201,6 +201,8 @@ def save_pcr_result(item, form, user):
     r.value               = _g(f"pcr_result_value_{iid}") or (item.result_value or None)
     r.viral_load_type     = _g(f"pcr_viral_load_{iid}")
     r.no_of_repeat        = form.get(f"pcr_no_of_repeat_{iid}", type=int)
+    if f"pcr_notes_{iid}" in form:
+        r.notes = _g(f"pcr_notes_{iid}")
     # Load the current per-test template to detect "unchanged" values.
     _tpl = None
     try:

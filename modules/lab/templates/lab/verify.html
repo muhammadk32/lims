@@ -1385,7 +1385,7 @@ table[class$="-table"] tbody td {
           </td>
           <td>{{ order.patient.patient_code or '&mdash;' }}</td>
           <td>
-            {{ order.patient.full_name }}
+            {{ order.patient_display_name }}
             {% if has_corr %}<span class="lv-badge lv-badge-correction">Correction</span>{% endif %}
           </td>
         </tr>

@@ -210,7 +210,7 @@ table[class$="-table"] tbody td {
       <h1 class="eo-title">Edit Order</h1>
       <div class="eo-sub">
         Lab # {{ order.order_code }} ·
-        {{ order.patient.full_name }} ·
+        {{ order.patient_display_name }} ·
         {{ order.created_at | localtime('%d-%b-%Y %H:%M') }}
       </div>
     </div>
@@ -236,19 +236,19 @@ table[class$="-table"] tbody td {
       <div class="eo-card-body">
         <div class="eo-field">
           <label>Full Name</label>
-          <input type="text" name="patient_name" value="{{ order.patient.full_name }}" required>
+          <input type="text" name="patient_name" value="{{ order.patient_display_name }}" required>
         </div>
         <div class="eo-2col">
           <div class="eo-field">
             <label>Age</label>
-            <input type="number" name="patient_age" value="{{ order.patient.age or '' }}" min="0" max="130">
+            <input type="number" name="patient_age" value="{{ order.patient_display_age or '' }}" min="0" max="130">
           </div>
           <div class="eo-field">
             <label>Gender</label>
             <select name="patient_gender">
               <option value="">—</option>
               {% for g in ['Male','Female','Other'] %}
-              <option value="{{ g }}" {% if order.patient.gender == g %}selected{% endif %}>{{ g }}</option>
+              <option value="{{ g }}" {% if order.patient_display_gender == g %}selected{% endif %}>{{ g }}</option>
               {% endfor %}
             </select>
           </div>
@@ -256,25 +256,25 @@ table[class$="-table"] tbody td {
         <div class="eo-2col">
           <div class="eo-field">
             <label>Phone</label>
-            <input type="tel" name="patient_phone" value="{{ order.patient.phone or '' }}">
+            <input type="tel" name="patient_phone" value="{{ order.patient_display_phone or '' }}">
           </div>
           <div class="eo-field">
             <label>Blood Group</label>
             <select name="patient_blood_group">
               <option value="">—</option>
               {% for bg in ['A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
-              <option value="{{ bg }}" {% if order.patient.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+              <option value="{{ bg }}" {% if order.patient_display_blood_group == bg %}selected{% endif %}>{{ bg }}</option>
               {% endfor %}
             </select>
           </div>
         </div>
         <div class="eo-field">
           <label>Email</label>
-          <input type="email" name="patient_email" value="{{ order.patient.email or '' }}">
+          <input type="email" name="patient_email" value="{{ order.patient_display_email or '' }}">
         </div>
         <div class="eo-field">
           <label>Address</label>
-          <textarea name="patient_address" rows="2">{{ order.patient.address or '' }}</textarea>
+          <textarea name="patient_address" rows="2">{{ order.patient_display_address or '' }}</textarea>
         </div>
       </div>
     </div>

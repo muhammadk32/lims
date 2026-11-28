@@ -1,0 +1,64 @@
+{# Shared ReportHeader — mirrors modules/reports/pdf/header.py (reportlab PDF).
+   Expects `branding` (LabSettings). Used by results/report.html and
+   orders/print.html so both render the identical letterhead. #}
+{% if branding.header_enabled is not sameas false %}
+{% set h_style = (branding.header_style or 'centered')|lower %}
+{% set _ls = (branding.header_logo_size or 'medium')|lower %}
+{% set _logo_h = {'small': 14, 'medium': 22, 'large': 30}.get(_ls, 22) %}
+{% set _logo_w = {'small': 38, 'medium': 60, 'large': 88}.get(_ls, 60) %}
+{% set _show_contact = branding.header_show_contact is not sameas false %}
+{% set _side = h_style in ('left', 'split') %}
+{% set _name_pt = 16 if h_style == 'split' else 18 %}
+{% set _lic_css = 'font-size:8pt; color:#495057;' if _side else 'font-size:7.5pt; color:#6c757d;' %}
+
+{% macro _credentials() %}
+  <div class="lab-name" style="font-size:{{ _name_pt }}pt; font-weight:800; color:{{ branding.primary_color or '#0d6efd' }}; line-height:1.1;">{{ branding.lab_name or 'Laboratory' }}</div>
+  {% if branding.tagline %}
+  <div class="tagline" style="font-size:9pt; color:#6c757d; margin-top:1px;">{{ branding.tagline }}</div>
+  {% endif %}
+  {% if _show_contact %}
+    {% if branding.address %}
+    <div class="contact" style="font-size:8pt; color:#495057; margin-top:2px;">⌖ {{ branding.address }}</div>
+    {% endif %}
+    {% if branding.phone or branding.email or branding.website %}
+    <div class="contact" style="font-size:8pt; color:#495057;{% if branding.address %} margin-top:1px;{% endif %}">
+      {%- if branding.phone %}<span class="rep-contact-seg">☎ {{ branding.phone }}</span>{% endif -%}
+      {%- if branding.email %}<span class="rep-contact-seg">✉ {{ branding.email }}</span>{% endif -%}
+      {%- if branding.website %}<span class="rep-contact-seg">🌐 {{ branding.website }}</span>{% endif -%}
+    </div>
+    {% endif %}
+    {% if branding.license_no %}
+    <div class="license" style="{{ _lic_css }} margin-top:1px;">✓ License #: {{ branding.license_no }}</div>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% if h_style == 'banner' and branding.logo_url %}
+<div style="width:100%; text-align:center; margin-bottom:1mm;">
+  <img src="{{ branding.logo_url }}" alt="logo" style="width:100%; max-height:30mm; object-fit:contain;">
+</div>
+{% elif _side %}
+<div class="rep-header rep-{{ h_style }}" style="display:flex; align-items:center; gap:6mm; width:100%; margin-bottom:1mm;">
+  {% if branding.logo_url %}
+  <img src="{{ branding.logo_url }}" alt="logo" style="height:{{ _logo_h }}mm; max-height:34mm; max-width:{{ _logo_w }}mm; width:auto; object-fit:contain; flex-shrink:0;">
+  {% endif %}
+  <div class="info" style="flex:1; text-align:{{ 'right' if h_style == 'split' else 'left' }};">
+    {{ _credentials() }}
+  </div>
+</div>
+{% else %}
+<div class="rep-header rep-centered" style="display:flex; flex-direction:column; align-items:center; width:100%; margin-bottom:1mm;">
+  {% if branding.logo_url %}
+  <img src="{{ branding.logo_url }}" alt="logo" style="height:{{ _logo_h }}mm; max-height:34mm; max-width:{{ _logo_w }}mm; width:auto; object-fit:contain;">
+  <div style="height:3mm;"></div>
+  {% endif %}
+  <div class="info" style="text-align:center;">
+    {{ _credentials() }}
+  </div>
+</div>
+{% endif %}
+
+{% if branding.header_show_divider is not sameas false %}
+<div class="rep-head-divider"></div>
+{% endif %}
+{% endif %}

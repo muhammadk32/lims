@@ -42,39 +42,8 @@ body {
   position: relative;
 }
 
-/* ---------- Header ---------- */
-.rep-header {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding-bottom: 8px;
-  border-bottom: none;
-  width: 100%;
-  margin-bottom: 2mm;
-}
-.rep-head-divider {
-  border-bottom: 2px solid {{ branding.primary_color or '#0d6efd' }};
-  margin-bottom: 4mm;
-}
-.rep-header.rep-centered {
-  flex-direction: column;
-  gap: 5px;
-}
-.rep-header.rep-centered .logo {
-  margin-right: 0;
-}
-.rep-header.rep-split .logo { margin-right: 6mm; }
-.rep-header .logo { height: {% if branding.header_logo_size == 'small' %}14mm{% elif branding.header_logo_size == 'large' %}30mm{% else %}22mm{% endif %}; max-height: {% if branding.header_logo_size == 'small' %}14mm{% elif branding.header_logo_size == 'large' %}30mm{% else %}22mm{% endif %}; width: auto; max-width: {% if branding.header_logo_size == 'small' %}38mm{% elif branding.header_logo_size == 'large' %}88mm{% else %}60mm{% endif %}; object-fit: contain; }
-.rep-header .info { flex: 1; }
-.rep-header .lab-name {
-  font-size: 20pt; font-weight: 800; color: {{ branding.primary_color or '#0d6efd' }}; line-height: 1.1;
-}
-.rep-header .tagline {
-  font-size: 8.5pt; color: #6c757d; margin-top: 2px; font-style: italic;
-}
-.rep-header .contact {
-  font-size: 8pt; color: #495057; margin-top: 3px;
-}
+/* ---------- Header + patient box (shared partial) ---------- */
+{% include 'results/_report_chrome.html' %}
 
 /* ---------- Meta ---------- */
 .rep-meta {
@@ -327,22 +296,9 @@ table[class$="-table"] tbody td {
 /* Fix for tables inside specific wrappers */
 .wrap table thead th, .table thead th { font-size: 0.82rem !important; }
 .wrap table tbody td, .table tbody td { font-size: 0.85rem !important; }
-/* ==== PCR patient box: uniform 21px row pitch (v3) ==== */
-.pbox-rowspace { line-height: 21px !important; }
-.pbox-rowspace td, .pbox-rowspace th, .pbox-rowspace div, .pbox-rowspace span, .pbox-rowspace p,
-.pbox-rowspace li, .pbox-rowspace label, .pbox-rowspace strong, .pbox-rowspace b, .pbox-rowspace small
-  { line-height: 21px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-.pbox-rowspace td, .pbox-rowspace th { padding-top: 0 !important; padding-bottom: 0 !important; }
-.pbox-rowspace tr { height: auto !important; }
-
-
 /* ==== uniform sans-serif across the report (screen + WeasyPrint PDF) ==== */
 body { font-family: {{ branding.report_font_family or 'Arial' }}, Arial, Helvetica, sans-serif; }
 table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i, small, label, ul, li { font-family: inherit; }
-/* ==== PCR patient box: rounded corners v4 ==== */
-.pbox-rowspace { border-radius: 10px !important; border-collapse: separate !important; border-spacing: 0 !important; }
-.pbox-rowspace td, .pbox-rowspace th { border-top: 0 !important; border-bottom: 0 !important; border-left: 0 !important; border-right: 0 !important; }
-.pbox-rowspace { border: 1px solid #333333 !important; }
 
 </style>
 </head>
@@ -357,90 +313,11 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
 
 <div class="page-sheet">
 
-  {# ============ HEADER ============ #}
-  {% if branding.header_enabled is not sameas false %}
-  {% set h_style = (branding.header_style or 'centered')|lower %}
-  {% if h_style == 'banner' and branding.logo_url %}
-    <div style="width: 100%; text-align: center; margin-bottom: 2mm;">
-      <img src="{{ branding.logo_url }}" alt="logo" style="width: 100%; max-height: 30mm; object-fit: contain;">
-    </div>
-  {% else %}
-  <div class="rep-header rep-{{ h_style }}" style="{% if h_style == 'left' %}flex-direction: column; align-items: flex-start;{% elif h_style == 'split' %}flex-direction: row; justify-content: space-between;{% else %}flex-direction: column; justify-content: center;{% endif %}">
-    {% if branding.logo_url %}
-      <img src="{{ branding.logo_url }}" alt="logo" class="logo" {% if h_style == 'left' %}style="margin-bottom: 4px;"{% endif %}>
-    {% endif %}
-    <div class="info" style="{% if h_style == 'split' %}text-align: right;{% elif h_style == 'left' %}text-align: left;{% else %}text-align: center;{% endif %}">
-      <div class="lab-name">{{ branding.lab_name or 'Laboratory' }}</div>
-      {% if branding.tagline %}
-        <div class="tagline">{{ branding.tagline }}</div>
-      {% endif %}
-      {% if branding.header_show_contact %}
-      <div class="contact">
-        {% if branding.address %}<div>{{ branding.address }}</div>{% endif %}
-        {% set parts = [] %}
-        {% if branding.phone   %}{% set _ = parts.append('☎ ' ~ branding.phone) %}{% endif %}
-        {% if branding.email   %}{% set _ = parts.append('✉ ' ~ branding.email) %}{% endif %}
-        {% if branding.website %}{% set _ = parts.append(branding.website) %}{% endif %}
-        {% if parts %}<div>{{ parts | join(' · ') }}</div>{% endif %}
-      </div>
-      {% endif %}
-      {% if branding.license_no %}
-      <div class="license" style="font-size: 8pt; color: #495057; margin-top: 2px;">License #: {{ branding.license_no }}</div>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
-  {% endif %}
-  {% if branding.header_show_divider %}
-  <div class="rep-head-divider"></div>
-  {% endif %}
+  {# ============ HEADER (shared component) ============ #}
+  {% include 'results/_report_header.html' %}
 
-  {# ============ PATIENT META (routine style) ============ #}
-  <div class="meta-block" style="display:block; width:100%; grid-template-columns:none; gap:0; padding:0; background:transparent; border:none;">
-    <table style="width:100%; border-collapse:collapse; border:1px solid #adb5bd;" class="pbox-rowspace">
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient Name:</div>
-          <div style="font-size:8.5pt;">{{ order.patient_display_name }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered At:</div>
-          <div style="font-size:8.5pt;">{{ branding.lab_name or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Reference:</div>
-          <div style="font-size:8.5pt;">{{ order.company_name or 'Walk-in' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient No:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.patient_code }}</div>
-        </td>
-        {% if branding.report_show_qr %}
-        <td rowspan="2" style="padding:3px 6px; vertical-align:middle; text-align:center; width:14%;">
-          <img src="data:image/png;base64,{{ qr_data_uri(order.order_code or '') }}" alt="QR" style="width:22mm; height:22mm;">
-        </td>
-        {% endif %}
-      </tr>
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Age/Gender:</div>
-          <div style="font-size:8.5pt;">{{ order.patient_display_age or '-' }} / {{ order.patient_display_gender or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered On:</div>
-          <div style="font-size:8.5pt;">{{ order.created_at | localtime('%d-%b-%Y %I:%M %p') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Consultant:</div>
-          <div style="font-size:8.5pt;">{{ order.referred_by_name or (order.doctor.full_name if order.doctor else '-') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Case No:</div>
-          <div style="font-size:8.5pt;">{{ order.order_code }}</div>
-        </td>
-      </tr>
-    </table>
-  </div>
+  {# ============ PATIENT INFO BOX (shared component) ============ #}
+  {% include 'results/_patient_box.html' %}
 
   {# ============ REPORT VARS ============ #}
   {% set _items = items_override if items_override is defined and items_override is not none else order.top_level_items %}

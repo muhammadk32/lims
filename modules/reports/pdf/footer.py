@@ -21,6 +21,19 @@ def _get_active_signatures(dept_ids=None):
         return []
 
 
+def _get_printer_name():
+    """Login (username) of the user printing this report, or 'Guest'."""
+    try:
+        from flask_login import current_user
+        if current_user and getattr(current_user, 'is_authenticated', False):
+            return (getattr(current_user, 'username', None)
+                    or getattr(current_user, 'full_name', None)
+                    or 'Guest')
+    except Exception:
+        pass
+    return 'Guest'
+
+
 def _draw_page_bottom(canvas, doc, dept_ids=None):
     """Referral-style footer — pixel-accurate from measured referral PDF."""
     sigs = _get_active_signatures(dept_ids)
@@ -118,7 +131,7 @@ def _draw_page_bottom(canvas, doc, dept_ids=None):
                 canvas.setFillColor(colors.HexColor('#000000'))
                 canvas.drawCentredString(col_center, Y_SIG_DESIG - row_offset, sig.designation)
 
-    # --- 4. Bottom row: Guest | Page N of M | date | time ---
+    # --- 4. Bottom row: printed-by user | Page N of M | date | time ---
     from datetime import datetime
     now = datetime.now()
     date_str = now.strftime('%m/%d/%Y')
@@ -134,7 +147,7 @@ def _draw_page_bottom(canvas, doc, dept_ids=None):
 
     canvas.setFont('Helvetica', SZ_BOTTOM)
     canvas.setFillColor(colors.HexColor('#000000'))
-    canvas.drawString(10.2, Y_BOTTOM_ROW, 'Guest')
+    canvas.drawString(10.2, Y_BOTTOM_ROW, _get_printer_name())
     canvas.drawCentredString(page_width / 2 - 15, Y_BOTTOM_ROW, f'Page {page_num} of {total_pages}')
     canvas.drawRightString(DATE_X, Y_BOTTOM_ROW, date_str)
     canvas.drawRightString(RIGHT_EDGE_X, Y_BOTTOM_ROW, time_str)

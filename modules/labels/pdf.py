@@ -66,7 +66,7 @@ def _label_cell(order, item, barcode_data, idx):
         [Paragraph(barcode_data, code_style)],
         [Paragraph(
             '' if is_urine_order
-               else (order.patient.full_name or ''),
+               else (order.patient_display_name or ''),
             name_style,
         )],
         [Paragraph(stamp, meta_style)],

@@ -11,10 +11,10 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-@page { size: A4; margin: 12mm; }
+@page { size: A4 portrait; margin: 8mm 10mm; }
 
 body {
-  
+  font-family: {{ branding.report_font_family or 'Arial' }}, Arial, Helvetica, sans-serif;
   font-size: 10pt;
   color: #212529;
   line-height: 1.35;
@@ -22,13 +22,14 @@ body {
 }
 
 .page-sheet {
-  width: 186mm;
-  min-height: 273mm;
+  width: 190mm;
+  min-height: 281mm;
   margin: 0 auto 10mm auto;
   background: #fff;
-  padding: 6mm 4mm;
+  padding: 6mm 0;
   position: relative;
   page-break-after: always;
+  box-sizing: border-box;
 }
 .page-sheet:last-child { page-break-after: auto; }
 
@@ -190,16 +191,13 @@ table.bill-table tr.discount-row td { color: #b02a37; font-weight: 600; }
 .bill-footer .left  { text-align: left; }
 .bill-footer .right { text-align: right; }
 
-/* ---------------- Screen-only action bar ---------------- */
+/* ---------------- Screen-only top utility bar ---------------- */
 .print-bar {
-  position: fixed;
-  top: 10px; right: 10px;
-  z-index: 999;
-  display: flex; gap: 8px; align-items: center;
-  background: rgba(255,255,255,0.95);
-  padding: 6px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end;
+  background: #f1f3f5;
+  padding: 8px 16px;
+  border-bottom: 1px solid #dee2e6;
+  margin-bottom: 10mm;
 }
 .print-bar .copy-select {
   padding: 8px 12px;
@@ -229,19 +227,24 @@ table.bill-table tr.discount-row td { color: #b02a37; font-weight: 600; }
 .print-bar button:hover { background: #0b5ed7; }
 .print-bar a.btn-close-bar:hover { background: #5c636a; }
 
-/* ---------------- Print rules ---------------- */
+/* ---------------- Print rules (mirrors results/report.html) ---------------- */
 @media print {
   .print-bar { display: none !important; }
   body { margin: 0; }
   .page-sheet {
-    width: auto;
-    min-height: auto;
-    margin: 0;
+    width: 190mm !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: unset !important;
+    margin: 0 auto !important;
     padding: 0;
   }
   /* Server-rendered data-print attr hides the unwanted page */
   body[data-print="patient"] .page-sheet.lab-sheet     { display: none !important; }
   body[data-print="lab"]     .page-sheet.patient-sheet { display: none !important; }
+  /* Single visible copy must not emit a trailing blank page */
+  body[data-print="patient"] .page-sheet.patient-sheet,
+  body[data-print="lab"]     .page-sheet.lab-sheet { page-break-after: auto; }
 }
 
 /* Same hiding on-screen so the user sees only the chosen copy */
@@ -356,6 +359,91 @@ table[class$="-table"] tbody td {
 /* Fix for tables inside specific wrappers */
 .wrap table thead th, .table thead th { font-size: 0.82rem !important; }
 .wrap table tbody td, .table tbody td { font-size: 0.85rem !important; }
+
+/* ============================================================
+   PATIENT BILL — matched to Lab Report template (results/report.html)
+   ============================================================ */
+/* ---------- Uniform font inheritance — identical to results/report.html ---------- */
+table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4,
+strong, b, em, i, small, label, ul, li { font-family: inherit; }
+
+/* ---------- Shared Lab Report header + patient box (verbatim include) ---------- */
+{% include 'results/_report_chrome.html' %}
+.page-sheet .meta-block { font-size: inherit; margin-bottom: 0; }
+
+/* ---------- PATIENT BILL title — bold dark like report dept headings ---------- */
+.patient-sheet .bill-title {
+  color: #212529 !important;
+  font-weight: 800 !important;
+  font-size: 13pt !important;
+  letter-spacing: 0.12em !important;
+}
+
+/* ---------- Billing table — thin light-gray rounded, #e9ecef header ---------- */
+.patient-sheet table.bill-table {
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1px solid #adb5bd !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  margin: 0 0 10px !important;
+  font-size: 9.5pt !important;
+}
+.patient-sheet table.bill-table thead th {
+  background: #e9ecef !important;
+  background-image: none !important;
+  color: #212529 !important;
+  font-size: 8pt !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  padding: 5px 8px !important;
+  text-align: left !important;
+  border-bottom: 1px solid #adb5bd !important;
+  border-right: 1px solid #adb5bd !important;
+  vertical-align: middle !important;
+}
+.patient-sheet table.bill-table thead th.num { text-align: right !important; width: 90px; }
+.patient-sheet table.bill-table thead th:first-child { border-top-left-radius: 10px !important; }
+.patient-sheet table.bill-table thead th:last-child { border-top-right-radius: 10px !important; border-right: none !important; }
+.patient-sheet table.bill-table tbody td {
+  padding: 5px 8px !important;
+  border-bottom: 1px solid #adb5bd !important;
+  border-right: 1px solid #adb5bd !important;
+  background: #fff !important;
+  vertical-align: top !important;
+  color: #212529 !important;
+  font-size: 9.5pt !important;
+}
+.patient-sheet table.bill-table tbody td:last-child { border-right: none !important; }
+.patient-sheet table.bill-table tbody tr:last-child td { border-bottom: none !important; }
+.patient-sheet table.bill-table tbody tr:last-child td:first-child { border-bottom-left-radius: 10px !important; }
+.patient-sheet table.bill-table tbody tr:last-child td:last-child { border-bottom-right-radius: 10px !important; }
+.patient-sheet table.bill-table tbody tr:hover td { background: #fff !important; }
+
+/* ---------- Footer sits below the table, no overlap ---------- */
+.patient-sheet .bill-footer {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  margin-top: 14px !important;
+}
+
+/* ---------- Lab Bill footer below content, no overlap ---------- */
+.lab-sheet .bill-footer {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  margin-top: 14px !important;
+}
+
+/* ---------- Screen view: same fluid container as Lab Report ---------- */
+@media screen {
+  .page-sheet { width: 100%; max-width: 1200px; }
+}
 </style>
 </head>
 <body data-print="{% if copy == 'patient' %}patient{% elif copy == 'lab' %}lab{% endif %}">
@@ -363,7 +451,7 @@ table[class$="-table"] tbody td {
 <!-- ============================================================
      Screen-only action bar: choose which copy, then print
      ============================================================ -->
-<div class="print-bar"><a href="{{ url_for('orders.view_order', order_id=order.id) }}" class="btn btn-primary" style="padding:8px 12px;text-decoration:none;background:#0d6efd;color:#fff;border-radius:6px;font-weight:600;margin-right:8px;">Continue &rarr;</a>
+<div class="print-bar no-print"><a href="{{ url_for('orders.view_order', order_id=order.id) }}" class="btn btn-primary" style="padding:8px 12px;text-decoration:none;background:#0d6efd;color:#fff;border-radius:6px;font-weight:600;margin-right:8px;">Continue &rarr;</a>
 
   <select class="copy-select"
           onchange="if(this.value){window.location.href=this.value;}">
@@ -384,71 +472,11 @@ table[class$="-table"] tbody td {
    ============================================================ #}
 <div class="page-sheet patient-sheet">
 
-  <div class="bill-header">
-    {% if branding.logo_url %}
-      <img src="{{ branding.logo_url }}" alt="logo" class="logo">
-    {% endif %}
-    <div class="info">
-      <div class="lab-name">{{ branding.lab_name or 'Laboratory' }}</div>
-      {% if branding.tagline %}
-        <div class="tagline">{{ branding.tagline }}</div>
-      {% endif %}
-      <div class="contact">
-        {% set parts = [] %}
-        {% if branding.address %}{% set _ = parts.append(branding.address) %}{% endif %}
-        {% if branding.phone   %}{% set _ = parts.append('Ph: ' ~ branding.phone) %}{% endif %}
-        {% if branding.email   %}{% set _ = parts.append('Email: ' ~ branding.email) %}{% endif %}
-        {% if branding.website %}{% set _ = parts.append(branding.website) %}{% endif %}
-        {{ parts | join(' | ') }}
-      </div>
-    </div>
-  </div>
+  {# ============ HEADER (shared component) ============ #}
+  {% include 'results/_report_header.html' %}
 
-  <div class="meta-block" style="display:block; width:100%; grid-template-columns:none; gap:0; padding:0; background:transparent; border:none;">
-    <table style="width:100%; border-collapse:collapse; border:1px solid #adb5bd;">
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient Name:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.full_name }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered At:</div>
-          <div style="font-size:8.5pt;">{{ branding.lab_name or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Reference:</div>
-          <div style="font-size:8.5pt;">{{ order.company_name or 'Walk-in' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient No:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.patient_code }}</div>
-        </td>
-        <td rowspan="2" style="padding:3px 6px; vertical-align:middle; text-align:center; width:14%;">
-          <img src="data:image/png;base64,{{ qr_data_uri(order) }}" alt="QR" style="width:20mm; height:20mm;">
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Age/Gender:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.compute_age() or '-' }} / {{ order.patient.gender or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered On:</div>
-          <div style="font-size:8.5pt;">{{ order.created_at | localtime('%d-%b-%Y %I:%M %p') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Consultant:</div>
-          <div style="font-size:8.5pt;">{{ order.referred_by_name or (order.doctor.full_name if order.doctor else '-') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Case No:</div>
-          <div style="font-size:8.5pt;">{{ order.order_code }}</div>
-        </td>
-      </tr>
-    </table>
-
-    <div class="row full"><span class="key">Specimen:</span><span class="val">Taken in Lab</span></div>
-  </div>
+  {# ============ PATIENT DETAILS (shared component — identical to Lab Report) ============ #}
+  {% include 'results/_patient_box.html' %}
 
   <div class="bill-title">PATIENT  BILL</div>
 
@@ -516,69 +544,11 @@ table[class$="-table"] tbody td {
    ============================================================ #}
 <div class="page-sheet lab-sheet">
 
-  <div class="bill-header">
-    {% if branding.logo_url %}
-      <img src="{{ branding.logo_url }}" alt="logo" class="logo">
-    {% endif %}
-    <div class="info">
-      <div class="lab-name">{{ branding.lab_name or 'Laboratory' }}</div>
-      {% if branding.tagline %}
-        <div class="tagline">{{ branding.tagline }}</div>
-      {% endif %}
-      <div class="contact">
-        {% set parts = [] %}
-        {% if branding.address %}{% set _ = parts.append(branding.address) %}{% endif %}
-        {% if branding.phone   %}{% set _ = parts.append(' ' ~ branding.phone) %}{% endif %}
-        {% if branding.email   %}{% set _ = parts.append(' ' ~ branding.email) %}{% endif %}
-        {% if branding.website %}{% set _ = parts.append(branding.website) %}{% endif %}
-        {{ parts | join('  ') }}
-      </div>
-    </div>
-  </div>
+  {# ============ HEADER (shared component — identical to Lab Report) ============ #}
+  {% include 'results/_report_header.html' %}
 
-  <div class="meta-block" style="display:block; width:100%; grid-template-columns:none; gap:0; padding:0; background:transparent; border:none;">
-    <table style="width:100%; border-collapse:collapse; border:1px solid #adb5bd;">
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient Name:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.full_name }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered At:</div>
-          <div style="font-size:8.5pt;">{{ branding.lab_name or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Reference:</div>
-          <div style="font-size:8.5pt;">{{ order.company_name or 'Walk-in' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Patient No:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.patient_code }}</div>
-        </td>
-        <td rowspan="2" style="padding:3px 6px; vertical-align:middle; text-align:center; width:14%;">
-          <img src="data:image/png;base64,{{ qr_data_uri(order) }}" alt="QR" style="width:20mm; height:20mm;">
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Age/Gender:</div>
-          <div style="font-size:8.5pt;">{{ order.patient.compute_age() or '-' }} / {{ order.patient.gender or '-' }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Registered On:</div>
-          <div style="font-size:8.5pt;">{{ order.created_at | localtime('%d-%b-%Y %I:%M %p') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Consultant:</div>
-          <div style="font-size:8.5pt;">{{ order.referred_by_name or (order.doctor.full_name if order.doctor else '-') }}</div>
-        </td>
-        <td style="padding:3px 6px; vertical-align:top; width:24%;">
-          <div style="font-size:7pt; font-weight:700; color:#495057;">Case No:</div>
-          <div style="font-size:8.5pt;">{{ order.order_code }}</div>
-        </td>
-      </tr>
-    </table>
-  </div>
+  {# ============ PATIENT DETAILS (shared component — identical to Lab Report) ============ #}
+  {% include 'results/_patient_box.html' %}
 
   <div class="bill-title lab">LAB BILL</div>
 

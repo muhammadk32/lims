@@ -2,6 +2,7 @@
 {% block title %}PCR Template Setting — LabMS{% endblock %}
 
 {% block head %}
+<script src="https://cdn.jsdelivr.net/npm/tinymce@7/tinymce.min.js" referrerpolicy="origin"></script>
 <link rel="stylesheet" href="https://unpkg.com/grapesjs/dist/css/grapes.min.css">
 <script src="https://unpkg.com/grapesjs"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -63,22 +64,22 @@
         
         <div style="margin-bottom: 15px;">
           <label style="font-weight: bold; margin-bottom: 5px; display: block;">Interpretation</label>
-          <textarea name="interpretation_html" class="form-control" rows="4" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">{{ tpl.interpretation_html if tpl else '' }}</textarea>
+          <textarea name="interpretation_html" class="pt-editor form-control" rows="4" style="width: 100%;">{{ tpl.interpretation_html if tpl else '' }}</textarea>
         </div>
 
         <div style="margin-bottom: 15px;">
           <label style="font-weight: bold; margin-bottom: 5px; display: block;">Methodology</label>
-          <textarea name="methodology_html" class="form-control" rows="6" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">{{ tpl.methodology_html if tpl else '' }}</textarea>
+          <textarea name="methodology_html" class="pt-editor form-control" rows="6" style="width: 100%;">{{ tpl.methodology_html if tpl else '' }}</textarea>
         </div>
 
         <div style="margin-bottom: 15px;">
           <label style="font-weight: bold; margin-bottom: 5px; display: block;">Comments</label>
-          <textarea name="comments_html" class="form-control" rows="4" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">{{ tpl.comments_html if tpl else '' }}</textarea>
+          <textarea name="comments_html" class="pt-editor form-control" rows="4" style="width: 100%;">{{ tpl.comments_html if tpl else '' }}</textarea>
         </div>
 
         <div style="margin-bottom: 15px;">
           <label style="font-weight: bold; margin-bottom: 5px; display: block;">Suggestion</label>
-          <textarea name="suggestion_html" class="form-control" rows="3" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">{{ tpl.suggestion_html if tpl else '' }}</textarea>
+          <textarea name="suggestion_html" class="pt-editor form-control" rows="3" style="width: 100%;">{{ tpl.suggestion_html if tpl else '' }}</textarea>
         </div>
 
       </div>
@@ -95,6 +96,77 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    if (window.tinymce) {
+        tinymce.init({
+            selector: '.pt-editor',
+            height: 320,
+            menubar: false,
+            branding: false,
+            promotion: false,
+            plugins: 'advlist autolink charmap code codesample directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount anchor hr',
+            toolbar: 'undo redo | styleselect fontfamily fontsize lineheight spaceafter spacebefore | bold italic underline strikethrough forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link image media table | charmap emoticons hr pagebreak nonbreaking anchor | removeformat | code fullscreen preview | help',
+            toolbar_mode: 'sliding',
+            font_family_formats: "Default=default;Arial=arial,helvetica,sans-serif;Segoe UI=segoe ui,sans-serif;Calibri=calibri,sans-serif;Times New Roman=times new roman,serif;Courier New=courier new,monospace;Georgia=georgia,serif;Verdana=verdana,geneva,sans-serif",
+            font_size_formats: "8pt 9pt 10pt 11pt 12pt 14pt 16pt 18pt 20pt 24pt 28pt 32pt",
+            style_formats: [
+                { title: 'Paragraph', block: 'p' },
+                { title: 'Heading 1', block: 'h1' },
+                { title: 'Heading 2', block: 'h2' },
+                { title: 'Heading 3', block: 'h3' },
+                { title: 'Heading 4', block: 'h4' },
+                { title: 'Quote', block: 'blockquote' },
+                { title: 'Code block', block: 'pre' }
+            ],
+            content_style: "body { font-family: Arial, sans-serif; font-size: 10pt; line-height: 1.5; }",
+            setup: function (ed) {
+                ed.on('change keyup', function () { ed.save(); });
+
+                // ---- Word-style paragraph spacing + line height controls ----
+                try {
+                    var BLOCKS = 'p,h1,h2,h3,h4,h5,h6,blockquote,li';
+
+                    function addDropdown(btnId, label, presets, prop) {
+                        presets.forEach(function (p) {
+                            ed.formatter.register(btnId + '-' + p[1], {
+                                selector: BLOCKS,
+                                styles: (function () { var o = {}; o[prop] = p[2]; return o; })()
+                            });
+                        });
+                        ed.ui.registry.addMenuButton(btnId, {
+                            text: label,
+                            fetch: function (cb) {
+                                cb(presets.map(function (p) {
+                                    return { type: 'menuitem', text: p[0], value: btnId + '-' + p[1] };
+                                }));
+                            },
+                            onAction: function (api) {
+                                ed.formatter.apply(api.value);
+                                ed.nodeChanged();
+                            }
+                        });
+                    }
+
+                    addDropdown('lineheight', 'Line height', [
+                        ['Single (1.0)', 's1', '1'], ['1.15', 's115', '1.15'],
+                        ['1.5 (default)', 's15', '1.5'], ['Double (2.0)', 's2', '2'],
+                        ['2.5', 's25', '2.5'], ['Triple (3.0)', 's3', '3']
+                    ], 'line-height');
+
+                    addDropdown('spaceafter', 'Space after', [
+                        ['None', 'n0', '0px'], ['Small (4px)', 's4', '4px'],
+                        ['Medium (8px)', 's8', '8px'], ['Large (12px)', 's12', '12px'],
+                        ['XL (18px)', 's18', '18px']
+                    ], 'margin-bottom');
+
+                    addDropdown('spacebefore', 'Space before', [
+                        ['None', 'n0', '0px'], ['Small (4px)', 's4', '4px'],
+                        ['Medium (8px)', 's8', '8px'], ['Large (12px)', 's12', '12px'],
+                        ['XL (18px)', 's18', '18px']
+                    ], 'margin-top');
+                } catch (e) { console.warn('PCR editor extra controls failed:', e); }
+            }
+        });
+    }
     if (!document.getElementById('gjs')) return;
 
     const editor = grapesjs.init({

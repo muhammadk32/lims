@@ -297,24 +297,28 @@ table[class$="-table"] tbody td {
         {% set pending_count = row.pending_count if row.pending_count is defined else (o.pending_item_count if o.pending_item_count is defined else '') %}
         <tr>
           <td class="center">
+            {% if can('enter_results') %}
             <a href="{{ url_for('results.enter', order_id=o.id) }}"
                class="pr-expand" title="Open result entry page">+</a>
+            {% endif %}
           </td>
           <td class="lab">{{ o.order_code }}</td>
           <td class="patient-code">{{ o.patient.patient_code }}</td>
           <td>
-            <div class="patient">{{ o.patient.full_name }}</div>
+            <div class="patient">{{ o.patient_display_name }}</div>
           </td>
-          <td class="center">{{ o.patient.compute_age() or '—' }}</td>
-          <td class="center">{{ o.patient.gender or '—' }}</td>
+          <td class="center">{{ o.patient_display_age or '—' }}</td>
+          <td class="center">{{ o.patient_display_gender or '—' }}</td>
           <td class="center">
             <span class="pr-badge pending">{{ o.status_label or o.status }}</span>
           </td>
           <td class="num">{{ o.created_at | localtime('%d/%m/%y %H:%M') }}</td>
           <td class="center">
+            {% if can('enter_results') %}
             <a href="{{ url_for('results.enter', order_id=o.id) }}" class="pr-btn pr-btn-enter">
               <i class="bi bi-pencil-square"></i> Enter
             </a>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}

@@ -272,7 +272,7 @@
       <div class="lt-subtitle">Test catalog offered by the laboratory</div>
     </div>
     <div class="lt-actions">
-      {% if current_user.role == 'admin' %}
+      {% if can('manage_tests') %}
       <button class="lt-btn" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
         <i class="bi bi-tags"></i> New Category
       </button>
@@ -284,7 +284,7 @@
   </div>
 
   {# ============ Settings Tab Strip ============ #}
-  {% if current_user.role == 'admin' %}
+  {% if can('manage_test_settings') %}
   <div class="lts-tabs">
     <a href="{{ url_for('tests.list_tests') }}"
        class="lts-tab active">
@@ -384,7 +384,7 @@
           {% endif %}
         </td>
         <td class="center">
-          {% if current_user.role == 'admin' %}
+          {% if can('manage_tests') %}
           <a href="{{ url_for('tests.edit_test', test_id=t.id) }}" class="text-primary" title="Edit"><i class="bi bi-pencil-square"></i></a>
           {% endif %}
         </td>

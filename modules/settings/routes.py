@@ -20,12 +20,12 @@ settings_bp = Blueprint(
 ALLOWED_EXT = {'png', 'jpg', 'jpeg', 'svg', 'webp'}
 
 
-def _admin_only():
-    """Return True if current user may edit branding."""
+def _can(permission):
+    """Return True if the current user holds the given duty."""
     if not current_user.is_authenticated:
         return False
-    # Your User.role is a plain string → has_role('admin') works
-    return current_user.has_role('admin')
+    fn = getattr(current_user, 'can', None)
+    return bool(fn and fn(permission))
 
 
 @settings_bp.route('/branding-legacy')
@@ -38,8 +38,8 @@ def branding_redirect():
 @settings_bp.route('/branding', methods=['GET', 'POST'])
 @login_required
 def branding():
-    if not _admin_only():
-        flash('Only administrators can edit branding.', 'danger')
+    if not _can('manage_settings'):
+        flash('You do not have permission to edit branding.', 'danger')
         return redirect(url_for('dashboard.index'))
 
     settings = LabSettings.get()
@@ -101,7 +101,7 @@ def branding():
 @settings_bp.route('/branding/remove-logo', methods=['POST'])
 @login_required
 def remove_logo():
-    if not _admin_only():
+    if not _can('manage_settings'):
         flash('Not allowed.', 'danger')
         return redirect(url_for('dashboard.index'))
 
@@ -130,8 +130,8 @@ from core.models import ReportSignature
 @settings_bp.route('/report-signatures')
 @login_required
 def report_signatures():
-    if not _admin_only():
-        flash('Only administrators can manage report signatures.', 'danger')
+    if not _can('manage_signatures'):
+        flash('You do not have permission to manage report signatures.', 'danger')
         return redirect(url_for('dashboard.index'))
 
     sigs = ReportSignature.query.order_by(
@@ -145,7 +145,7 @@ def report_signatures():
 @settings_bp.route('/report-signatures/create', methods=['POST'])
 @login_required
 def report_signature_create():
-    if not _admin_only():
+    if not _can('manage_signatures'):
         return {'ok': False, 'error': 'Not allowed'}, 403
 
     name = (request.form.get('name') or '').strip()
@@ -186,7 +186,7 @@ def report_signature_create():
 @settings_bp.route('/report-signatures/<int:sig_id>/update', methods=['POST'])
 @login_required
 def report_signature_update(sig_id):
-    if not _admin_only():
+    if not _can('manage_signatures'):
         return {'ok': False, 'error': 'Not allowed'}, 403
 
     sig = ReportSignature.query.get_or_404(sig_id)
@@ -219,7 +219,7 @@ def report_signature_update(sig_id):
 @settings_bp.route('/report-signatures/<int:sig_id>/toggle', methods=['POST'])
 @login_required
 def report_signature_toggle(sig_id):
-    if not _admin_only():
+    if not _can('manage_signatures'):
         return {'ok': False, 'error': 'Not allowed'}, 403
 
     sig = ReportSignature.query.get_or_404(sig_id)
@@ -236,7 +236,7 @@ def report_signature_toggle(sig_id):
 @settings_bp.route('/report-signatures/<int:sig_id>/delete', methods=['POST'])
 @login_required
 def report_signature_delete(sig_id):
-    if not _admin_only():
+    if not _can('manage_signatures'):
         return {'ok': False, 'error': 'Not allowed'}, 403
 
     sig = ReportSignature.query.get_or_404(sig_id)
@@ -251,7 +251,7 @@ def report_signature_delete(sig_id):
 @settings_bp.route('/report-signatures/<int:sig_id>/move/<direction>', methods=['POST'])
 @login_required
 def report_signature_move(sig_id, direction):
-    if not _admin_only():
+    if not _can('manage_signatures'):
         return {'ok': False, 'error': 'Not allowed'}, 403
 
     sig = ReportSignature.query.get_or_404(sig_id)
@@ -286,6 +286,9 @@ def report_signature_move(sig_id, direction):
 @login_required
 def referrals():
     """List all referrals with inline commission editor."""
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage referrals.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.referrals.models import Referral
     from flask import request as _rq
 
@@ -306,6 +309,9 @@ def referrals():
 @login_required
 def referral_commission(rid):
     """Update one referral's commission percent."""
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage referrals.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.referrals.models import Referral
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
@@ -326,6 +332,9 @@ def referral_commission(rid):
 @login_required
 def referral_delete(rid):
     """Remove a referral suggestion (safe — orders keep their referred_by_name)."""
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage referrals.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.referrals.models import Referral
     from extensions import db
     from flask import flash, redirect, url_for
@@ -342,6 +351,9 @@ def referral_delete(rid):
 @login_required
 def referral_create():
     """Add a new referral. Available in the registration typeahead immediately."""
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage referrals.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.referrals.models import Referral
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
@@ -384,6 +396,9 @@ def referral_create():
 @login_required
 def referrals_recalculate():
     """Backfill commission on existing orders using current referral %."""
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage referrals.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from datetime import datetime as _dt
     from flask import flash, redirect, url_for
 
@@ -413,8 +428,8 @@ def referrals_recalculate():
 @settings_bp.route('/antibiotics', methods=['GET', 'POST'])
 @login_required
 def antibiotics_list():
-    if not _admin_only():
-        flash('Only administrators can manage antibiotics.', 'danger')
+    if not _can('manage_lab_content'):
+        flash('You do not have permission to manage lab content.', 'danger')
         return redirect(url_for('dashboard.index'))
 
     from core.models import Antibiotic
@@ -454,7 +469,7 @@ def antibiotics_list():
 @settings_bp.route('/antibiotics/<int:ab_id>/toggle', methods=['POST'])
 @login_required
 def antibiotic_toggle(ab_id):
-    if not _admin_only():
+    if not _can('manage_lab_content'):
         flash('Not allowed.', 'danger')
         return redirect(url_for('dashboard.index'))
     from core.models import Antibiotic
@@ -468,7 +483,7 @@ def antibiotic_toggle(ab_id):
 @settings_bp.route('/antibiotics/<int:ab_id>/delete', methods=['POST'])
 @login_required
 def antibiotic_delete(ab_id):
-    if not _admin_only():
+    if not _can('manage_lab_content'):
         flash('Not allowed.', 'danger')
         return redirect(url_for('dashboard.index'))
     from core.models import Antibiotic
@@ -484,8 +499,8 @@ def antibiotic_delete(ab_id):
 @settings_bp.route('/culture-labels', methods=['GET', 'POST'])
 @login_required
 def culture_labels():
-    if not _admin_only():
-        flash('Only administrators can change culture labels.', 'danger')
+    if not _can('manage_lab_content'):
+        flash('You do not have permission to change culture labels.', 'danger')
         return redirect(url_for('dashboard.index'))
 
     from core.models import LabSettings
@@ -512,7 +527,7 @@ def culture_labels():
 @settings_bp.route('/antibiotics/<int:ab_id>/edit', methods=['POST'])
 @login_required
 def antibiotic_edit(ab_id):
-    if not _admin_only():
+    if not _can('manage_lab_content'):
         flash('Not allowed.', 'danger')
         return redirect(url_for('dashboard.index'))
     from core.models import Antibiotic
@@ -535,8 +550,8 @@ def antibiotic_edit(ab_id):
 @settings_bp.route('/pcr-templates', methods=['GET', 'POST'])
 @login_required
 def pcr_templates():
-    if not _admin_only():
-        flash('Only administrators can manage PCR templates.', 'danger')
+    if not _can('manage_lab_content'):
+        flash('You do not have permission to manage PCR templates.', 'danger')
         return redirect(url_for('dashboard.index'))
 
     from modules.tests.models import Test, PcrTemplate
@@ -590,6 +605,9 @@ def pcr_templates():
 @settings_bp.route('/laboratories')
 @login_required
 def laboratories():
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage laboratories.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.tests.models import RateCategory
     from modules.laboratories.models import Laboratory
     from flask import request as _rq
@@ -623,6 +641,9 @@ def laboratories():
 @settings_bp.route('/laboratories/create', methods=['POST'])
 @login_required
 def laboratory_create():
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage laboratories.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.laboratories.models import Laboratory
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
@@ -681,6 +702,9 @@ def laboratory_create():
 @settings_bp.route('/laboratories/<int:lid>/edit', methods=['POST'])
 @login_required
 def laboratory_edit(lid):
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage laboratories.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.laboratories.models import Laboratory
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
@@ -720,6 +744,9 @@ def laboratory_edit(lid):
 @settings_bp.route('/laboratories/<int:lid>/toggle', methods=['POST'])
 @login_required
 def laboratory_toggle(lid):
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage laboratories.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.laboratories.models import Laboratory
     from extensions import db
     from flask import flash, redirect, url_for
@@ -734,6 +761,9 @@ def laboratory_toggle(lid):
 @settings_bp.route('/laboratories/<int:lid>/delete', methods=['POST'])
 @login_required
 def laboratory_delete(lid):
+    if not _can('manage_referrals'):
+        flash('You do not have permission to manage laboratories.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from modules.laboratories.models import Laboratory
     from extensions import db
     from flask import flash, redirect, url_for
@@ -752,6 +782,9 @@ def laboratory_delete(lid):
 @settings_bp.route('/printers', methods=['GET', 'POST'])
 @login_required
 def printers():
+    if not _can('manage_settings'):
+        flash('You do not have permission to manage printers.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
     from core.models import LabSettings
@@ -782,6 +815,9 @@ def printers():
 @settings_bp.route('/report-setup', methods=['GET', 'POST'])
 @login_required
 def report_setup():
+    if not _can('manage_settings'):
+        flash('You do not have permission to manage report setup.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from extensions import db
     from flask import request as _rq, flash, redirect, url_for
     from core.models import LabSettings
@@ -888,6 +924,9 @@ def report_setup():
 @settings_bp.route('/report-setup/preview')
 @login_required
 def report_setup_preview():
+    if not _can('manage_settings'):
+        flash('You do not have permission to manage report setup.', 'danger')
+        return redirect(url_for('dashboard.index'))
     from flask import send_file
     from modules.reports.pdf.preview import build_preview_pdf
     buf = build_preview_pdf()

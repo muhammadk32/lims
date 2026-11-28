@@ -71,6 +71,17 @@ def index():
     if tab not in valid_tabs:
         tab = 'catalog'
 
+    # Catalog browsing vs settings tabs need different duties
+    if tab == 'catalog':
+        allowed = (current_user.is_authenticated and
+                   (current_user.can('view_tests') or current_user.can('manage_test_settings')))
+    else:
+        allowed = (current_user.is_authenticated and
+                   current_user.can('manage_test_settings'))
+    if not allowed:
+        flash('You do not have permission to open Lab Test Settings.', 'danger')
+        return redirect(url_for('dashboard.index'))
+
     ctx = {
         'tab': tab,
         'now': _dt.now(),
@@ -167,13 +178,12 @@ def index():
         cats = TestCategory.query.order_by(TestCategory.name.asc()).all()
         counts = dict(
             db.session.query(Test.category_id, func.count(Test.id))
-            .filter(Test.is_active == True)  # noqa: E712
             .group_by(Test.category_id)
             .all()
         )
         uncategorized = (
             Test.query
-            .filter(Test.is_active == True, Test.category_id.is_(None))  # noqa: E712
+            .filter(Test.category_id.is_(None))
             .count()
         )
         ctx.update({
@@ -642,10 +652,8 @@ def add_category():
 def toggle_active(test_id):
     """Pause or resume a test. Paused tests are hidden from
     registration but stay in the catalog and past orders."""
-    from core.decorators import admin_required
-
-    if current_user.role != 'admin':
-        flash('Only admins can pause or resume tests.', 'danger')
+    if not (current_user.is_authenticated and current_user.can('manage_tests')):
+        flash('Only users with test-management duty can pause or resume tests.', 'danger')
         return redirect(url_for('tests.list_tests'))
 
     test = Test.query.get_or_404(test_id)

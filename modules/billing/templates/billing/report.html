@@ -65,7 +65,7 @@
       <tr class="{% if o.status == 'cancelled' %}row-cancelled{% endif %}">
         <td><a href="/orders/{{ o.id }}" class="csr-link">INV-{{ o.order_code }}</a></td>
         <td class="muted">{{ o.created_at | localtime('%d/%m/%y') }}</td>
-        <td class="fw-semibold">{{ o.patient.full_name }}</td>
+        <td class="fw-semibold">{{ o.patient_display_name }}</td>
         <td class="muted">{{ o.patient.patient_code }}</td>
         <td class="num {% if o.status == 'cancelled' %}strike{% endif %}">{{ o.subtotal | money }}</td>
         <td class="num {% if o.status == 'cancelled' %}strike{% endif %}">{{ o.discount_value | money }}</td>

@@ -6,7 +6,7 @@
     <div class="lt-subtitle">Test catalog offered by the laboratory</div>
   </div>
   <div class="lt-actions">
-    {% if current_user.role == 'admin' %}
+    {% if can('manage_tests') %}
     <a href="{{ url_for('tests.new_test') }}" class="lt-btn lt-btn-primary">
       <i class="bi bi-plus-lg"></i> Add Test
     </a>
@@ -92,7 +92,7 @@
                     else if(this.value=='toggle') { document.getElementById('toggle-form-{{ t.id }}').submit(); }
                   ">
             <option value="">Please Select</option>
-            {% if current_user.role == 'admin' %}
+            {% if can('manage_tests') %}
             <option value="edit">Edit Test</option>
             <option value="toggle">{% if t.is_active %}Disable Test{% else %}Enable Test{% endif %}</option>
             {% endif %}
@@ -100,7 +100,7 @@
             <option value="delete">Delete</option>
           </select>
 
-          {% if current_user.role == 'admin' %}
+          {% if can('manage_tests') %}
           <form id="toggle-form-{{ t.id }}" method="POST" action="{{ url_for('tests.toggle_active', test_id=t.id) }}" style="display:none;">
           </form>
           {% endif %}

@@ -302,7 +302,7 @@ def report_xlsx():
         values = [
             'INV-' + o.order_code,
             o.created_at.strftime('%d/%m/%y') if o.created_at else '',
-            o.patient.full_name,
+            o.patient_display_name,
             o.patient.patient_code,
             o.subtotal,
             o.discount_value,

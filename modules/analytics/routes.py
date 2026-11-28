@@ -35,7 +35,7 @@ def _ctx(d_from, d_to, **extra):
 # ============================================================
 @analytics_bp.route('/')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def index():
     return render_template('analytics/index.html')
 
@@ -45,7 +45,7 @@ def index():
 # ============================================================
 @analytics_bp.route('/doctors')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def doctors():
     d_from, d_to = _range_from_request()
     rows, totals = q.doctor_report(d_from, d_to)
@@ -54,7 +54,7 @@ def doctors():
 
 @analytics_bp.route('/doctors.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def doctors_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.doctor_report(d_from, d_to)
@@ -86,7 +86,7 @@ def doctors_xlsx():
 # ============================================================
 @analytics_bp.route('/tests')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def tests():
     d_from, d_to = _range_from_request()
     rows, totals = q.test_volume_report(d_from, d_to)
@@ -95,7 +95,7 @@ def tests():
 
 @analytics_bp.route('/tests.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def tests_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.test_volume_report(d_from, d_to)
@@ -126,7 +126,7 @@ def tests_xlsx():
 # ============================================================
 @analytics_bp.route('/abnormal')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def abnormal():
     d_from, d_to = _range_from_request()
     rows, totals = q.abnormal_report(d_from, d_to)
@@ -135,7 +135,7 @@ def abnormal():
 
 @analytics_bp.route('/abnormal.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def abnormal_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.abnormal_report(d_from, d_to)
@@ -174,7 +174,7 @@ def abnormal_xlsx():
 # ============================================================
 @analytics_bp.route('/daily')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def daily():
     d_from, d_to = _range_from_request()
     rows, totals = q.daily_report(d_from, d_to)
@@ -183,7 +183,7 @@ def daily():
 
 @analytics_bp.route('/daily.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def daily_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.daily_report(d_from, d_to)
@@ -221,7 +221,7 @@ def daily_xlsx():
 # ============================================================
 @analytics_bp.route('/doctors/<path:referral_name>')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def doctor_detail(referral_name):
     """Detail report — all patients and orders for one referral."""
     d_from, d_to = _range_from_request()
@@ -234,7 +234,7 @@ def doctor_detail(referral_name):
 
 @analytics_bp.route('/doctors/<path:referral_name>.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def doctor_detail_xlsx(referral_name):
     d_from, d_to = _range_from_request()
     rows, totals = q.doctor_detail_report(referral_name, d_from, d_to)
@@ -286,7 +286,7 @@ def doctor_detail_xlsx(referral_name):
 # ============================================================
 @analytics_bp.route('/commissions')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def commissions():
     d_from, d_to = _range_from_request()
     rows, totals = q.commission_report(d_from, d_to)
@@ -296,7 +296,7 @@ def commissions():
 
 @analytics_bp.route('/commissions.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def commissions_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.commission_report(d_from, d_to)
@@ -331,7 +331,7 @@ def commissions_xlsx():
 # ============================================================
 @analytics_bp.route('/commissions/<path:referral_name>')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def commission_detail(referral_name):
     d_from, d_to = _range_from_request()
     rows, totals = q.commission_detail(referral_name, d_from, d_to)
@@ -343,7 +343,7 @@ def commission_detail(referral_name):
 
 @analytics_bp.route('/commissions/<path:referral_name>.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def commission_detail_xlsx(referral_name):
     d_from, d_to = _range_from_request()
     rows, totals = q.commission_detail(referral_name, d_from, d_to)
@@ -393,7 +393,7 @@ def commission_detail_xlsx(referral_name):
 # ============================================================
 @analytics_bp.route('/due')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def due():
     d_from, d_to = _range_from_request()
     rows, totals = q.due_report(d_from, d_to)
@@ -403,7 +403,7 @@ def due():
 
 @analytics_bp.route('/due.xlsx')
 @login_required
-@permission_required('view_reports')
+@permission_required('view_analytics')
 def due_xlsx():
     d_from, d_to = _range_from_request()
     rows, totals = q.due_report(d_from, d_to)

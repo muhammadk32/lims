@@ -1,0 +1,41 @@
+{# Shared PatientInfoBox — 5 equal data columns + QR, used by Lab Report,
+   Patient Bill and Lab Bill so all render the identical card.
+   Row order: top labels (gray) / top values / bottom labels (gray) /
+   bottom values. Expects `order` and `branding`. #}
+<div class="meta-block" style="display:block; width:100%; grid-template-columns:none; gap:0; padding:0; background:transparent; border:none;">
+  <table class="pbox-rowspace" style="width:100%;">
+    <tr class="pbox-lrow">
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">MR #:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Patient Name:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Registered At:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Reference:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Case # / Lab #:</div></td>
+      {% if branding.report_show_qr %}
+      <td rowspan="4" class="pbox-qr" style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:15%;">
+        <img src="data:image/png;base64,{{ qr_data_uri(order.order_code or '') }}" alt="QR" style="width:22mm; height:22mm;">
+      </td>
+      {% endif %}
+    </tr>
+    <tr class="pbox-vrow">
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ (order.patient.mrn if order.patient else None) or '-' }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient_display_name }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ branding.lab_name or '-' }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.company_name or 'Walk-in' }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.order_code }}</div></td>
+    </tr>
+    <tr class="pbox-lrow">
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Mobile #:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Age/Gender:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Registered On:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Consultant:</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:7pt; font-weight:700; color:#495057; line-height:8.5pt;">Patient #:</div></td>
+    </tr>
+    <tr class="pbox-vrow">
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient_display_phone or '-' }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient_display_age or '-' }} / {{ order.patient_display_gender or '-' }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.created_at | localtime('%d-%b-%Y %I:%M %p') }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.referred_by_name or (order.doctor.full_name if order.doctor else '-') }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient.patient_code }}</div></td>
+    </tr>
+  </table>
+</div>

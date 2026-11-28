@@ -83,6 +83,19 @@ def register_context_processors(app):
         return {'breadcrumbs': crumbs}
 
     @app.context_processor
+    def inject_permissions():
+        """Expose can('permission_key') to every template."""
+        from flask_login import current_user
+
+        def can(permission):
+            if not current_user.is_authenticated:
+                return False
+            fn = getattr(current_user, 'can', None)
+            return bool(fn and fn(permission))
+
+        return {'can': can}
+
+    @app.context_processor
     def inject_lab():
         from core.branding import get_branding
         b = get_branding()

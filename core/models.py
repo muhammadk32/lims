@@ -40,6 +40,12 @@ class User(BaseModel, UserMixin):
     # ---------- User preferences ----------
     theme = db.Column(db.String(30), nullable=False, default='light')
 
+    # ---------- Per-user duty overrides ----------
+    # NULL  -> inherit the duty set defined by `role`
+    # []    -> custom mode: user has no duties
+    # [...] -> custom mode: explicit list of permission keys
+    permissions = db.Column(db.JSON, nullable=True)
+
     # ---------- Password helpers ----------
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
@@ -55,6 +61,40 @@ class User(BaseModel, UserMixin):
     # ---------- Convenience ----------
     def has_role(self, *roles) -> bool:
         return self.role in roles
+
+    # ---------- Duty / permission checks ----------
+    def can(self, permission: str) -> bool:
+        """Return True if this user may perform the given duty.
+
+        Admins always have every duty. For other roles, an explicit
+        custom permission list (if set) wins over the role defaults.
+        """
+        if not permission:
+            return False
+        from core.roles import Role, has_permission
+        if self.role == Role.ADMIN:
+            return True
+        if self.permissions is not None:
+            return permission in (self.permissions or [])
+        return has_permission(self.role, permission)
+
+    @property
+    def uses_custom_permissions(self) -> bool:
+        return self.permissions is not None
+
+    def effective_permissions(self) -> set:
+        """Set of permission keys this user effectively holds."""
+        from core.roles import Role, permissions_for_role
+        if self.role == Role.ADMIN:
+            from core.roles import all_permission_keys
+            return set(all_permission_keys())
+        if self.permissions is not None:
+            return set(self.permissions or [])
+        return permissions_for_role(self.role)
+
+    @property
+    def duty_count(self) -> int:
+        return len(self.effective_permissions())
 
     @property
     def role_label(self):

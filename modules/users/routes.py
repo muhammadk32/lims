@@ -5,7 +5,8 @@ from flask_login import login_required, current_user
 from extensions import db
 from core.models import User
 from core.roles import Role
-from core.decorators import admin_required
+from core.decorators import permission_required
+from core.roles import PERMISSION_GROUPS, all_permission_keys, permissions_for_role
 from core.audit import log_action
 from core.themes import THEME_KEYS
 from . import users_bp
@@ -21,7 +22,7 @@ def _get_user_or_404(user_id):
 # ---------- List users (admin only) ----------
 @users_bp.route('/')
 @login_required
-@admin_required
+@permission_required('manage_users')
 def list_users():
     q = request.args.get('q', '').strip()
     role_filter = request.args.get('role', '').strip()
@@ -52,7 +53,7 @@ def list_users():
 # ---------- Create user (admin only) ----------
 @users_bp.route('/new', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required('manage_users')
 def new_user():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
@@ -99,8 +100,8 @@ def new_user():
 
         log_action('create', 'user', user.id, f'Created user {user.username} ({user.role})')
 
-        flash(f'User "{user.username}" created.', 'success')
-        return redirect(url_for('users.list_users'))
+        flash(f'User "{user.username}" created. Assign their duties below.', 'success')
+        return redirect(url_for('users.set_permissions', user_id=user.id))
 
     return render_template('users/form.html',
                            user=None,
@@ -112,7 +113,7 @@ def new_user():
 # ---------- Edit user (admin only) ----------
 @users_bp.route('/<int:user_id>/edit', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required('manage_users')
 def edit_user(user_id):
     user = _get_user_or_404(user_id)
 
@@ -175,10 +176,59 @@ def edit_user(user_id):
                            role_labels=Role.LABELS)
 
 
+# ---------- Duties & permissions (admin only) ----------
+@users_bp.route('/<int:user_id>/permissions', methods=['GET', 'POST'])
+@login_required
+@permission_required('manage_users')
+def set_permissions(user_id):
+    """Assign per-user duties. NULL permissions = inherit role defaults."""
+    user = _get_user_or_404(user_id)
+    groups = PERMISSION_GROUPS
+    valid_keys = set(all_permission_keys())
+
+    if request.method == 'POST':
+        mode = request.form.get('mode', 'defaults')
+        if mode == 'custom':
+            granted = sorted(
+                p for p in request.form.getlist('perm') if p in valid_keys
+            )
+            user.permissions = granted
+            detail = f'Set {len(granted)} custom duty(ies) for {user.username}'
+        else:
+            user.permissions = None
+            detail = f'Reset duties to role defaults for {user.username}'
+
+        db.session.commit()
+        log_action('update', 'user', user.id, detail)
+        flash(f'Duties updated for "{user.username}".', 'success')
+        return redirect(url_for('users.list_users'))
+
+    is_admin = user.role == Role.ADMIN
+    if is_admin:
+        effective = set(valid_keys)
+        mode = 'defaults'
+    elif user.permissions is None:
+        effective = permissions_for_role(user.role)
+        mode = 'defaults'
+    else:
+        effective = set(user.permissions)
+        mode = 'custom'
+
+    return render_template(
+        'users/permissions.html',
+        user=user,
+        groups=groups,
+        effective=effective,
+        mode=mode,
+        is_admin=is_admin,
+        role_labels=Role.LABELS,
+    )
+
+
 # ---------- Reset password (admin only) ----------
 @users_bp.route('/<int:user_id>/reset-password', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('manage_users')
 def reset_password(user_id):
     user = _get_user_or_404(user_id)
     new_pass = request.form.get('new_password', '')
@@ -199,7 +249,7 @@ def reset_password(user_id):
 # ---------- Toggle active (admin only) ----------
 @users_bp.route('/<int:user_id>/toggle-active', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('manage_users')
 def toggle_active(user_id):
     user = _get_user_or_404(user_id)
 

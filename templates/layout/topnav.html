@@ -8,6 +8,7 @@
 {% elif ep.startswith('tests.') %}{% set cur_tab = 'lts' %}
 {% elif ep.startswith('dashboard.') %}{% set cur_tab = 'home' %}
 {% endif %}
+{% set can_admin_area = can('manage_users') or can('view_audit_log') or can('manage_reception_form') or can('manage_settings') or can('manage_signatures') or can('manage_referrals') or can('manage_lab_content') %}
 
 <style>
 /* ===== RIBBON BAR ===== */
@@ -300,20 +301,22 @@
     <a href="{{ url_for('orders.list_orders') }}" class="ribbon-tab {% if cur_tab == 'operations' %}active{% endif %}">
       <i class="bi bi-clipboard2-pulse"></i> Operations
     </a>
-    {% if current_user.role in ['admin', 'doctor'] %}
+    {% if can('receive_samples') or can('process_tests') or can('verify_results') %}
     <a href="{{ url_for('lab.receiving') }}" class="ribbon-tab {% if cur_tab == 'laboratory' %}active{% endif %}">
       <i class="bi bi-clipboard2-check"></i> Laboratory
     </a>
     {% endif %}
-    {% if current_user.role in ['admin', 'doctor', 'receptionist'] %}
+    {% if can('view_analytics') or can('view_billing') %}
     <a href="{{ url_for('analytics.index') }}" class="ribbon-tab {% if cur_tab == 'reports' %}active{% endif %}">
       <i class="bi bi-bar-chart-line"></i> Reports
     </a>
     {% endif %}
-    {% if current_user.role == 'admin' %}
-    <a href="{{ url_for('patients.list_patients') }}" class="ribbon-tab {% if cur_tab == 'admin' %}active{% endif %}">
+    {% if can_admin_area %}
+    <a href="{{ url_for('users.list_users') if can('manage_users') else url_for('patients.list_patients') }}" class="ribbon-tab {% if cur_tab == 'admin' %}active{% endif %}">
       <i class="bi bi-shield-check"></i> Administration
     </a>
+    {% endif %}
+    {% if can('manage_test_settings') %}
     <a href="{{ url_for('tests.index', tab='catalog') }}" class="ribbon-tab {% if cur_tab == 'lts' %}active{% endif %}">
       <i class="bi bi-sliders2"></i> Lab Test Settings
     </a>
@@ -325,47 +328,74 @@
 
 
     {% if cur_tab == 'operations' %}
+      {% if can('create_order') or can('view_orders') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('create_order') %}
           <a href="{{ url_for('orders.new_order') }}" class="ribbon-btn {% if ep == 'orders.new_order' %}active{% endif %}"><i class="bi bi-person-plus"></i>Patient Registration</a>
+          {% endif %}
+          {% if can('view_orders') %}
           <a href="{{ url_for('orders.list_orders') }}" class="ribbon-btn {% if ep.startswith('orders.') and ep != 'orders.new_order' %}active{% endif %}"><i class="bi bi-journal-text"></i>Daily Ledger</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Patients</div>
       </div>
+      {% endif %}
+      {% if can('view_reports') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('reports.index') }}" class="ribbon-btn {% if ep.startswith('reports.') and ep != 'reports.outsourced' %}active{% endif %}"><i class="bi bi-file-earmark-medical"></i>Test Reports</a>
         </div>
         <div class="ribbon-group-label">Reports</div>
       </div>
+      {% endif %}
     {% endif %}
 
-    {% if cur_tab == 'laboratory' and current_user.role in ['admin', 'doctor'] %}
+    {% if cur_tab == 'laboratory' %}
+      {% if can('receive_samples') or can('process_tests') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('receive_samples') %}
           <a href="{{ url_for('lab.receiving') }}" class="ribbon-btn {% if ep.startswith('lab.receiving') %}active{% endif %}"><i class="bi bi-inbox"></i>Sample Receiving</a>
+          {% endif %}
+          {% if can('process_tests') %}
           <a href="{{ url_for('lab.in_process') }}" class="ribbon-btn {% if ep.startswith('lab.in_process') %}active{% endif %}"><i class="bi bi-hourglass-split"></i>Test In Process</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Processing</div>
       </div>
+      {% endif %}
+      {% if can('view_results') or can('verify_results') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('view_results') %}
           <a href="{{ url_for('results.index') }}" class="ribbon-btn {% if ep.startswith('results.') and not ep.startswith('results.enter') %}active{% endif %}"><i class="bi bi-list-check"></i>Results</a>
+          {% endif %}
+          {% if can('verify_results') %}
           <a href="{{ url_for('lab.verify_queue') }}" class="ribbon-btn {% if ep == 'lab.verify_queue' %}active{% endif %}"><i class="bi bi-shield-check"></i>Verification</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Review</div>
       </div>
+      {% endif %}
     {% endif %}
 
-    {% if cur_tab == 'reports' and current_user.role in ['admin', 'doctor', 'receptionist'] %}
+    {% if cur_tab == 'reports' and (can('view_analytics') or can('view_billing')) %}
+      {% if can('view_billing') or can('view_analytics') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('view_billing') %}
           <a href="{{ url_for('billing.index') }}" class="ribbon-btn {% if ep.startswith('billing.') %}active{% endif %}"><i class="bi bi-cash-coin"></i>Cash Summary</a>
+          {% endif %}
+          {% if can('view_analytics') %}
           <a href="{{ url_for('analytics.due') }}" class="ribbon-btn {% if ep == 'analytics.due' %}active{% endif %}"><i class="bi bi-cash-stack"></i>Due Collection</a>
           <a href="{{ url_for('analytics.commissions') }}" class="ribbon-btn {% if ep.startswith('analytics.commission') %}active{% endif %}"><i class="bi bi-person-badge"></i>Referral Commissions</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Financial</div>
       </div>
+      {% endif %}
+      {% if can('view_analytics') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('analytics.doctors') }}" class="ribbon-btn"><i class="bi bi-person-vcard"></i>Doctor / Referral</a>
@@ -379,30 +409,50 @@
         <div class="ribbon-group-btns">
           <a href="{{ url_for('analytics.daily') }}" class="ribbon-btn"><i class="bi bi-calendar-week"></i>Daily Summary</a>
           <a href="{{ url_for('analytics.index') }}" class="ribbon-btn"><i class="bi bi-grid"></i>All Reports</a>
+          {% if can('view_patients') %}
           <a href="{{ url_for('patients.history_by_phone') }}" class="ribbon-btn"><i class="bi bi-people"></i>Patient History</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Overview</div>
       </div>
+      {% endif %}
     {% endif %}
 
-    {% if cur_tab == 'admin' and current_user.role == 'admin' %}
+    {% if cur_tab == 'admin' and can_admin_area %}
+      {% if can('view_patients') or can('manage_users') or can('view_audit_log') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('view_patients') %}
           <a href="{{ url_for('patients.list_patients') }}" class="ribbon-btn {% if ep.startswith('patients.') %}active{% endif %}"><i class="bi bi-people"></i>Patient Directory</a>
+          {% endif %}
+          {% if can('manage_users') %}
           <a href="{{ url_for('users.list_users') }}" class="ribbon-btn {% if ep.startswith('users.') %}active{% endif %}"><i class="bi bi-person-badge"></i>Users</a>
+          {% endif %}
+          {% if can('view_audit_log') %}
           <a href="{{ url_for('audit.index') }}" class="ribbon-btn {% if ep.startswith('audit.') %}active{% endif %}"><i class="bi bi-shield-check"></i>Audit Log</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Manage</div>
       </div>
+      {% endif %}
+      {% if can('manage_reception_form') or can('manage_signatures') or can('manage_settings') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
+          {% if can('manage_reception_form') %}
           <a href="{{ url_for('form_settings.index') }}" class="ribbon-btn {% if ep.startswith('form_settings.') %}active{% endif %}"><i class="bi bi-ui-checks"></i>Reception Form</a>
+          {% endif %}
+          {% if can('manage_signatures') %}
           <a href="{{ url_for('settings.report_signatures') }}" class="ribbon-btn {% if ep == 'settings.report_signatures' %}active{% endif %}"><i class="bi bi-pen"></i>Signatures</a>
+          {% endif %}
+          {% if can('manage_settings') %}
           <a href="{{ url_for('settings.report_setup') }}" class="ribbon-btn {% if '/settings/report-setup' in path %}active{% endif %}"><i class="bi bi-sliders"></i>Report Page</a>
           <a href="{{ url_for('settings.printers') }}" class="ribbon-btn {% if '/settings/printers' in path %}active{% endif %}"><i class="bi bi-printer"></i>Printers</a>
+          {% endif %}
         </div>
         <div class="ribbon-group-label">Report Setup</div>
       </div>
+      {% endif %}
+      {% if can('manage_referrals') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('settings.referrals') }}" class="ribbon-btn {% if '/settings/referrals' in path %}active{% endif %}"><i class="bi bi-person-badge"></i>Referrals</a>
@@ -411,6 +461,8 @@
         </div>
         <div class="ribbon-group-label">Partners</div>
       </div>
+      {% endif %}
+      {% if can('manage_lab_content') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('settings.antibiotics_list') }}" class="ribbon-btn {% if ep.startswith('settings.antibiotics') %}active{% endif %}"><i class="bi bi-capsule"></i>Antibiotics</a>
@@ -419,9 +471,10 @@
         </div>
         <div class="ribbon-group-label">Content</div>
       </div>
+      {% endif %}
     {% endif %}
 
-    {% if cur_tab == 'lts' and current_user.role == 'admin' %}
+    {% if cur_tab == 'lts' and can('manage_test_settings') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('tests.index', tab='catalog') }}" class="ribbon-btn {% if request.args.get('tab') == 'catalog' %}active{% endif %}"><i class="bi bi-clipboard2-pulse"></i>Catalog</a>

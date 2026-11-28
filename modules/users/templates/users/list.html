@@ -85,6 +85,7 @@
 .us-role-admin         { background: #dc3545; }
 .us-role-doctor        { background: #0d6efd; }
 .us-role-technician    { background: #198754; }
+.us-role-technologist   { background: #6f42c1; }
 .us-role-receptionist  { background: #0dcaf0; color: #055160; }
 .us-role-other         { background: #6c757d; }
 
@@ -313,6 +314,9 @@ table[class$="-table"] tbody td {
         <td class="muted">{{ u.email or '?' }}</td>
         <td>
           <span class="us-role us-role-{{ u.role }}">{{ u.role_label }}</span>
+          {% if u.uses_custom_permissions %}
+          <span class="us-you" title="Custom duties assigned">duties</span>
+          {% endif %}
         </td>
         <td>
           {% if u.is_active_flag %}
@@ -329,6 +333,10 @@ table[class$="-table"] tbody td {
             <a href="{{ url_for('users.edit_user', user_id=u.id) }}"
                class="us-icon-btn us-icon-btn-edit" title="Edit">
               <i class="bi bi-pencil"></i>
+            </a>
+            <a href="{{ url_for('users.set_permissions', user_id=u.id) }}"
+               class="us-icon-btn" title="Duties &amp; permissions">
+              <i class="bi bi-list-check"></i>
             </a>
             <button class="us-icon-btn us-icon-btn-key"
                     data-bs-toggle="modal" data-bs-target="#resetModal{{ u.id }}"

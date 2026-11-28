@@ -15,6 +15,17 @@ _CENTER = Alignment(horizontal='center', vertical='center')
 _RIGHT = Alignment(horizontal='right')
 _THIN = Side(style='thin', color='6C757D')
 _BORDER = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
+_INVALID_SHEET_CHARS = set(':\\/?*[]')
+
+
+def _safe_sheet_title(title):
+    text = str(title or 'Report')
+    cleaned = ''.join(
+        ' ' if ch in _INVALID_SHEET_CHARS or ord(ch) < 32 else ch
+        for ch in text
+    )
+    cleaned = ' '.join(cleaned.split()).strip(" '")[:31].strip(" '")
+    return cleaned or 'Report'
 
 
 def build_workbook(title, subtitle, kpis, headers, rows, widths=None,
@@ -31,7 +42,7 @@ def build_workbook(title, subtitle, kpis, headers, rows, widths=None,
     number_cols = number_cols or []
     wb = Workbook()
     ws = wb.active
-    ws.title = (title or 'Report')[:30]
+    ws.title = _safe_sheet_title(title)
 
     n_cols = len(headers)
     last_col = get_column_letter(n_cols)

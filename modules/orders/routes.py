@@ -71,6 +71,7 @@ def build_lab_rate_map():
 # ============================================================
 @orders_bp.route('/')
 @login_required
+@permission_required('view_orders')
 def list_orders():
     today = date.today()
 
@@ -279,6 +280,7 @@ def api_test_prices():
 # ============================================================
 @orders_bp.route('/<int:order_id>')
 @login_required
+@permission_required('view_orders')
 def view_order(order_id):
     order = _get_order_or_404(order_id)
     return render_template(
@@ -290,6 +292,7 @@ def view_order(order_id):
 
 @orders_bp.route('/<int:order_id>/print')
 @login_required
+@permission_required('view_orders')
 def print_order(order_id):
     order = _get_order_or_404(order_id)
 
@@ -375,7 +378,7 @@ def cancel_order(order_id):
 @orders_bp.route('/<int:order_id>/approve', methods=['POST'])
 @login_required
 def approve_report(order_id):
-    if not svc.can_approve(current_user):
+    if not (current_user.is_authenticated and current_user.can('verify_results')):
         flash('Only a pathologist or admin can approve reports.', 'danger')
         return redirect(url_for('orders.view_order', order_id=order_id))
 
@@ -392,7 +395,7 @@ def approve_report(order_id):
 @orders_bp.route('/<int:order_id>/send-back', methods=['POST'])
 @login_required
 def send_back(order_id):
-    if not svc.can_approve(current_user):
+    if not (current_user.is_authenticated and current_user.can('verify_results')):
         flash('Only a pathologist or admin can send back reports.', 'danger')
         return redirect(url_for('orders.view_order', order_id=order_id))
 
@@ -480,7 +483,7 @@ def edit_order(order_id):
 @login_required
 @permission_required('update_order_status')
 def unlock_order(order_id):
-    if not (current_user.is_authenticated and current_user.role == 'admin'):
+    if not (current_user.is_authenticated and current_user.can('manage_orders')):
         flash('Only admins can unlock orders.', 'danger')
         return redirect(url_for('orders.view_order', order_id=order_id))
     order = _get_order_or_404(order_id)
@@ -504,7 +507,7 @@ def lock_order(order_id):
 @login_required
 @permission_required('update_order_status')
 def un_cancel_order(order_id):
-    if not (current_user.is_authenticated and current_user.role == 'admin'):
+    if not (current_user.is_authenticated and current_user.can('manage_orders')):
         flash('Only admins can un-cancel orders.', 'danger')
         return redirect(url_for('orders.view_order', order_id=order_id))
     order = _get_order_or_404(order_id)

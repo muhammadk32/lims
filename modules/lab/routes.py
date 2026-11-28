@@ -37,7 +37,7 @@ def _deny(msg):
 # ============================================================
 @lab_bp.route('/verify')
 @login_required
-@permission_required('view_reports')
+@permission_required('verify_results')
 def verify_queue():
     """List orders with pending items awaiting pathologist verification."""
     denied = _deny('Only a pathologist or admin can access the verification queue.')
@@ -76,6 +76,7 @@ def verify_queue():
 # ============================================================
 @lab_bp.route('/verify/bulk-approve', methods=['POST'])
 @login_required
+@permission_required('verify_results')
 def bulk_approve():
     """Verify one or more top-level items."""
     denied = _deny('Only a pathologist or admin can approve reports.')
@@ -103,6 +104,7 @@ def bulk_approve():
 # ============================================================
 @lab_bp.route('/verify/send-back/<int:item_id>', methods=['POST'])
 @login_required
+@permission_required('verify_results')
 def send_back_item(item_id):
     """Send a single top-level item back for correction."""
     denied = _deny('Not allowed.')
@@ -137,6 +139,7 @@ def send_back_item(item_id):
 # ============================================================
 @lab_bp.route('/verify/bulk-send-back', methods=['POST'])
 @login_required
+@permission_required('verify_results')
 def bulk_send_back():
     """Send one or more top-level items back for correction."""
     denied = _deny('Not allowed.')
@@ -177,7 +180,7 @@ def bulk_send_back():
 # ============================================================
 @lab_bp.route('/receiving')
 @login_required
-@permission_required('view_reports')
+@permission_required('receive_samples')
 def receiving():
     """List orders awaiting sample collection."""
     from modules.orders.models import Order, OrderStatus
@@ -198,7 +201,7 @@ def receiving():
 
 @lab_bp.route('/receiving/<int:order_id>/mark', methods=['POST'])
 @login_required
-@permission_required('update_order_status')
+@permission_required('receive_samples')
 def mark_received(order_id):
     """Flip a PENDING order to COLLECTED and stamp sample_collected_at."""
     from modules.orders.models import Order, OrderStatus
@@ -221,7 +224,7 @@ def mark_received(order_id):
 # ============================================================
 @lab_bp.route('/in-process')
 @login_required
-@permission_required('view_reports')
+@permission_required('process_tests')
 def in_process():
     """List orders where samples are received but results are pending."""
     from modules.orders.models import Order, OrderStatus, OrderItem
@@ -244,7 +247,7 @@ def in_process():
 # ============================================================
 @lab_bp.route('/in-process/<int:order_id>/start', methods=['POST'])
 @login_required
-@permission_required('update_order_status')
+@permission_required('process_tests')
 def start_test(order_id):
     """Move an order from SAMPLE RECEIVED to TEST IN PROCESS."""
     from modules.orders.models import Order, OrderStatus

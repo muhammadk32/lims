@@ -136,9 +136,9 @@ def _info_block(order):
 
     billed_to = [
         [Paragraph('<b>BILLED TO</b>', styles['Normal'])],
-        pair('Name', order.patient.full_name),
+        pair('Name', order.patient_display_name),
         pair('Code', order.patient.patient_code),
-        pair('Phone', order.patient.phone),
+        pair('Phone', order.patient_display_phone),
     ]
     details = [
         [Paragraph('<b>INVOICE DETAILS</b>', styles['Normal'])],

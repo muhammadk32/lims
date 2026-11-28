@@ -45,9 +45,9 @@
           <div class="row mb-3">
             <div class="col-md-6">
               <p class="text-muted small mb-1">BILLED TO</p>
-              <p class="fw-semibold mb-0">{{ order.patient.full_name }}</p>
+              <p class="fw-semibold mb-0">{{ order.patient_display_name }}</p>
               <p class="small text-muted mb-0">{{ order.patient.patient_code }}</p>
-              <p class="small text-muted mb-0">{{ order.patient.phone or '' }}</p>
+              <p class="small text-muted mb-0">{{ order.patient_display_phone or '' }}</p>
             </div>
             <div class="col-md-6 text-md-end">
               <p class="text-muted small mb-1">ORDER</p>
@@ -139,10 +139,12 @@
                 <td class="small">{{ p.received_by.full_name if p.received_by else '—' }}</td>
                 <td class="text-end fw-semibold text-success">{{ p.amount | money }}</td>
                 <td class="text-end">
+                  {% if can('delete_payment') %}
                   <form method="POST" action="{{ url_for('billing.delete_payment', payment_id=p.id) }}"
                         onsubmit="return confirm('Delete this payment?');">
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                   </form>
+                  {% endif %}
                 </td>
               </tr>
               {% else %}
@@ -166,7 +168,7 @@
             <div class="alert alert-success small mb-0">
               <i class="bi bi-check-circle"></i> This invoice is fully paid.
             </div>
-          {% else %}
+          {% elif can('record_payment') %}
             <form method="POST" action="{{ url_for('billing.add_payment', order_id=order.id) }}">
               <div class="mb-2">
                 <label class="form-label small">Amount</label>

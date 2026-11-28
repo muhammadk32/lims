@@ -142,6 +142,10 @@ def create_order(patient, tests, form, user):
     db.session.add(order)
     db.session.flush()
 
+    # Freeze patient demographics onto this order — later edits to the
+    # shared Patient record must not rewrite this order's history.
+    order.snapshot_patient(patient)
+
     # ---------- Items ----------
     from datetime import datetime as _dt
 
@@ -475,22 +479,29 @@ def update_order(order, form, new_test_ids, user):
     if order.has_any_results and not order.edit_unlocked:
         return False, 'Results already entered. An admin must unlock the order first.'
 
-    # ---- 1. Update patient ----
-    patient = order.patient
-    if patient:
-        name = (form.get('patient_name') or '').strip()
-        if name:
-            patient.full_name = name
-        for field in ('phone', 'email', 'address', 'gender', 'blood_group'):
-            v = (form.get(f'patient_{field}') or form.get(field) or '').strip()
-            if v or v == '':
-                setattr(patient, field, v or None)
-        try:
-            age = form.get('patient_age', type=int)
-            if age is not None:
-                patient.age = age or None
-        except Exception:
-            pass
+    # ---- 1. Update patient snapshot (per-order only) ----
+    # Writes go to the order's own snapshot columns — never to the shared
+    # Patient record — so editing one order cannot change other orders.
+    name = (form.get('patient_name') or '').strip()
+    if name:
+        order.patient_name = name
+    for field, col in (
+        ('phone', 'patient_phone'),
+        ('email', 'patient_email'),
+        ('address', 'patient_address'),
+        ('gender', 'patient_gender'),
+        ('blood_group', 'patient_blood_group'),
+    ):
+        v = (form.get(f'patient_{field}') or form.get(field) or '').strip()
+        if v or v == '':
+            setattr(order, col, v or None)
+    try:
+        age = form.get('patient_age', type=int)
+        if age is not None:
+            order.patient_age = age or None
+            order.patient_dob = None  # explicit age wins over stored DOB
+    except Exception:
+        pass
 
     # ---- 2. Update items ----
     current_top = list(order.top_level_items)

@@ -366,7 +366,7 @@ table[class$="-table"] tbody td {
                 {{ 'Deactivate' if a.is_active else 'Activate' }}
               </button>
             </form>
-            {% if current_user.role == 'admin' %}
+            {% if can('manage_lab_content') %}
             <form method="POST" action="{{ url_for('settings.antibiotic_delete', ab_id=a.id) }}"
                   style="display:inline;"
                   onsubmit="return confirm('Permanently delete {{ a.name }}? This cannot be undone.');">

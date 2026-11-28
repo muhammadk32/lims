@@ -69,6 +69,22 @@ class Order(BaseModel):
     )
     company_name = db.Column(db.String(150), nullable=True)
 
+    # ---- Patient snapshot (frozen at registration / last order edit) ----
+    # Orders must never change when the shared Patient record is edited,
+    # so every order keeps its own copy of the demographics shown on
+    # reports, bills and lists. NULL means "legacy row" -> fall back to
+    # the live Patient record.
+    patient_name        = db.Column(db.String(120), nullable=True)
+    patient_age         = db.Column(db.Integer, nullable=True)
+    patient_age_value   = db.Column(db.Integer, nullable=True)
+    patient_age_unit    = db.Column(db.String(10), nullable=True)
+    patient_dob         = db.Column(db.Date, nullable=True)
+    patient_gender      = db.Column(db.String(10), nullable=True)
+    patient_phone       = db.Column(db.String(30), nullable=True)
+    patient_email       = db.Column(db.String(120), nullable=True)
+    patient_address     = db.Column(db.Text, nullable=True)
+    patient_blood_group = db.Column(db.String(5), nullable=True)
+
     # ---- Referral commission (snapshot at order creation) ----
     commission_amount = db.Column(db.Float, nullable=False, default=0.0)
     commission_paid = db.Column(db.Boolean, nullable=False, default=False)
@@ -224,6 +240,84 @@ class Order(BaseModel):
     @property
     def status_label(self):
         return OrderStatus.LABELS.get(self.status, self.status.capitalize())
+
+    # ---------- Patient snapshot helpers ----------
+    _SNAP_FIELDS = (
+        'full_name', 'age', 'age_value', 'age_unit', 'date_of_birth',
+        'gender', 'phone', 'email', 'address', 'blood_group',
+    )
+    _SNAP_MAP = {
+        'full_name': 'patient_name',
+        'age': 'patient_age',
+        'age_value': 'patient_age_value',
+        'age_unit': 'patient_age_unit',
+        'date_of_birth': 'patient_dob',
+        'gender': 'patient_gender',
+        'phone': 'patient_phone',
+        'email': 'patient_email',
+        'address': 'patient_address',
+        'blood_group': 'patient_blood_group',
+    }
+
+    def snapshot_patient(self, patient):
+        """Copy current demographics from a Patient onto this order."""
+        if not patient:
+            return
+        for src, dst in self._SNAP_MAP.items():
+            setattr(self, dst, getattr(patient, src, None))
+
+    def _snap(self, col, fallback):
+        v = getattr(self, col, None)
+        return v if v not in (None, '') else fallback
+
+    @property
+    def patient_display_name(self):
+        return self._snap('patient_name',
+                          self.patient.full_name if self.patient else '')
+
+    @property
+    def patient_display_age(self):
+        """Age in years — snapshot first, live patient as fallback."""
+        if self.patient_dob:
+            today = datetime.utcnow().date()
+            return (today.year - self.patient_dob.year
+                    - ((today.month, today.day)
+                       < (self.patient_dob.month, self.patient_dob.day)))
+        if self.patient_age is not None:
+            return self.patient_age
+        if self.patient is not None:
+            return self.patient.compute_age()
+        return None
+
+    @property
+    def patient_display_gender(self):
+        return self._snap('patient_gender',
+                          self.patient.gender if self.patient else None)
+
+    @property
+    def patient_display_phone(self):
+        return self._snap('patient_phone',
+                          self.patient.phone if self.patient else None)
+
+    @property
+    def patient_display_email(self):
+        return self._snap('patient_email',
+                          self.patient.email if self.patient else None)
+
+    @property
+    def patient_display_address(self):
+        return self._snap('patient_address',
+                          self.patient.address if self.patient else None)
+
+    @property
+    def patient_display_blood_group(self):
+        return self._snap('patient_blood_group',
+                          self.patient.blood_group if self.patient else None)
+
+    @property
+    def patient_display_dob(self):
+        return self._snap('patient_dob',
+                          self.patient.date_of_birth if self.patient else None)
 
     # ---------- Financial helpers ----------
     def recompute_total(self):

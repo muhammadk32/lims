@@ -19,6 +19,7 @@ from . import services as svc
 # ============================================================
 @results_bp.route('/')
 @login_required
+@permission_required('view_results')
 def index():
     """Pending results â€” grouped by ORDER.
 
@@ -83,6 +84,7 @@ def enter(order_id):
 # ============================================================
 @results_bp.route('/report/<int:order_id>')
 @login_required
+@permission_required('view_results')
 def report(order_id):
     """Printable result report for an order."""
     order = Order.query.get_or_404(order_id)
@@ -117,7 +119,16 @@ def report(order_id):
     _pcr_ids = {it.test_id for it in (order.items or []) if (getattr(getattr(it, 'test', None), 'result_format', '') or '').lower() in ('pcr', 'pcr_quant', 'molecular')}
     pcr_tpl_by_test = {t.test_id: t for t in _PcrTemplate.query.filter(_PcrTemplate.test_id.in_(_pcr_ids)).all()} if _pcr_ids else {}
 
-    return render_template('results/report.html', order=order, report_signatures=sigs, results_by_item=results_by_item, pcr_tpl_by_test=pcr_tpl_by_test)
+    trends = {}
+    try:
+        from modules.reports.queries import build_previous_map
+        from modules.reports.trends import build_trends
+        _pmap, _dlabels = build_previous_map(order.patient_id, order.id, limit=2)
+        trends = build_trends(order, _pmap)
+    except Exception:
+        trends = {}
+
+    return render_template('results/report.html', order=order, report_signatures=sigs, results_by_item=results_by_item, pcr_tpl_by_test=pcr_tpl_by_test, trends=trends)
 
 
 # ============================================================
@@ -156,6 +167,7 @@ def clear_result(item_id):
 # ============================================================
 @results_bp.route('/history/<int:patient_id>')
 @login_required
+@permission_required('view_results')
 def patient_history(patient_id):
     """Show all past results for a patient, ordered newest first."""
     from modules.patients.models import Patient

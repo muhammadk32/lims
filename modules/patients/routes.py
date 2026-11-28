@@ -68,6 +68,7 @@ def _patient_stats(patient_id):
 # ============================================================
 @patients_bp.route('/')
 @login_required
+@permission_required('view_patients')
 def list_patients():
     q = request.args.get('q', '').strip()
     gender_filter = request.args.get('gender', '').strip()
@@ -125,6 +126,7 @@ def list_patients():
 # ============================================================
 @patients_bp.route('/<int:patient_id>')
 @login_required
+@permission_required('view_patients')
 def view_patient(patient_id):
     from modules.orders.models import Order, OrderStatus   # ← lazy import
 
@@ -215,6 +217,7 @@ def delete_patient(patient_id):
 # ============================================================
 @patients_bp.route('/export.csv')
 @login_required
+@permission_required('view_patients')
 def export_csv():
     q = request.args.get('q', '').strip()
     gender_filter = request.args.get('gender', '').strip()
@@ -285,6 +288,7 @@ def new_patient():
 # ============================================================
 @patients_bp.route('/history')
 @login_required
+@permission_required('view_patients')
 def history_by_phone():
     """Search patients and show all their visits."""
     from . import queries as pq

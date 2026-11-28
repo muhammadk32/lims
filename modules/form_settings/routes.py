@@ -1,8 +1,7 @@
 """
 Reception Form Settings — routes.
 
-All routes are admin-only via 'manage_test_settings' permission
-(shared with Lab Test Settings for consistency).
+All routes are guarded by the 'manage_reception_form' permission.
 """
 from flask import (
     render_template, request, redirect, url_for, flash, jsonify,
@@ -10,7 +9,7 @@ from flask import (
 from flask_login import login_required, current_user
 
 from extensions import db
-from core.decorators import manage_test_settings_required
+from core.decorators import permission_required
 from core.models import FormFieldConfig, FormSectionConfig
 from core.form_fields import (
     FORM_SECTIONS, FORM_FIELDS, PRESETS, get_section_label, get_field_definitions,
@@ -23,7 +22,7 @@ from . import form_settings_bp
 # ============================================================
 @form_settings_bp.before_request
 @login_required
-@manage_test_settings_required
+@permission_required('manage_reception_form')
 def _guard():
     return None
 

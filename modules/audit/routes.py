@@ -1,14 +1,14 @@
 from flask import render_template, request
 from flask_login import login_required
 from core.models import AuditLog
-from core.decorators import admin_required
+from core.decorators import permission_required
 from extensions import db
 from . import audit_bp
 
 
 @audit_bp.route('/')
 @login_required
-@admin_required
+@permission_required('view_audit_log')
 def index():
     q = request.args.get('q', '').strip()
     action = request.args.get('action', '').strip()

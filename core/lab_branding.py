@@ -30,6 +30,8 @@ _DEFAULT_LAB = {
     'header_show_divider': True,
     'header_divider_color': None,
     'header_show_contact': True,
+    'header_enabled': True,
+    'header_top_margin_mm': 15,
 }
 
 
@@ -67,6 +69,8 @@ def _lab_dict_from_settings(s):
         'header_show_divider': bool(getattr(s, 'header_show_divider', True)),
         'header_divider_color':getattr(s, 'header_divider_color',None),
         'header_show_contact': bool(getattr(s, 'header_show_contact', True)),
+        'header_enabled': bool(getattr(s, 'header_enabled', True)),
+        'header_top_margin_mm': int(getattr(s, 'header_top_margin_mm', 15) or 15),
     }
 
 

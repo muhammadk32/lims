@@ -566,6 +566,46 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
     color: #fff !important;
 }
 </style>
+<style>
+/* ===== ACTIONS MODAL ITEMS ===== */
+#orderActionsList .dropdown-item {
+    display: flex !important;
+    align-items: center !important;
+    padding: 10px 18px !important;
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    color: #212529 !important;
+    border-bottom: 1px solid #e9ecef !important;
+    border-radius: 0 !important;
+}
+#orderActionsList .dropdown-item:last-child { border-bottom: none !important; }
+#orderActionsList .dropdown-item:hover,
+#orderActionsList .dropdown-item:focus {
+    background: #1a3d7c !important;
+    color: #fff !important;
+}
+#orderActionsList .dropdown-item:hover i,
+#orderActionsList .dropdown-item:focus i { color: #fff !important; }
+#orderActionsList .dropdown-item i {
+    display: inline-block !important;
+    width: 20px !important;
+    margin-right: 10px !important;
+    font-size: 0.95rem !important;
+    text-align: center !important;
+}
+#orderActionsList .dropdown-divider { margin: 0 !important; border-color: #dee2e6 !important; }
+#orderActionsList .dropdown-item i.bi-file-earmark-text    { color: #0d6efd !important; }
+#orderActionsList .dropdown-item i.bi-pencil-square        { color: #fd7e14 !important; }
+#orderActionsList .dropdown-item i.bi-person-vcard         { color: #6f42c1 !important; }
+#orderActionsList .dropdown-item i.bi-clipboard2-pulse     { color: #198754 !important; }
+#orderActionsList .dropdown-item i.bi-files                { color: #0dcaf0 !important; }
+#orderActionsList .dropdown-item i.bi-file-earmark-medical { color: #dc3545 !important; }
+#orderActionsList .dropdown-item i.bi-eye                  { color: #0d6efd !important; }
+#orderActionsList .dropdown-item i.bi-upc-scan             { color: #495057 !important; }
+#orderActionsList .dropdown-item i.bi-cash-coin            { color: #198754 !important; }
+#orderActionsList .dropdown-item i.bi-unlock-fill          { color: #ffc107 !important; }
+#orderActionsList .dropdown-item i.bi-arrow-counterclockwise { color: #198754 !important; }
+#orderActionsList .dropdown-item i.bi-x-circle             { color: #dc3545 !important; }
 </style>
 {% endblock %}
 
@@ -666,11 +706,11 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
         <td class="sub" style="font-family: Consolas, Monaco, monospace;">{{ o.patient.patient_code }}</td>
         <td><code>{{ o.order_code }}</code></td>
         <td class="sub" style="font-family: Consolas, Monaco, monospace;">{{ o.patient.mrn or '—' }}</td>
-        <td class="name">{{ o.patient.full_name }}</td>
+        <td class="name">{{ o.patient_display_name }}</td>
         <td class="sub">
-          {%- if o.patient.age %}{{ o.patient.age }} yrs{% endif -%}
-          {%- if o.patient.age and o.patient.gender %} / {% endif -%}
-          {{- o.patient.gender or '' -}}
+          {%- if o.patient_display_age %}{{ o.patient_display_age }} yrs{% endif -%}
+          {%- if o.patient_display_age and o.patient_display_gender %} / {% endif -%}
+          {{- o.patient_display_gender or '' -}}
         </td>
         <td class="num {% if o.status == 'cancelled' %}strike{% endif %}">{{ o.subtotal | money }}</td>
         <td class="num {% if o.status == 'cancelled' %}strike{% endif %}">
@@ -690,8 +730,8 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
         <td class="sub">{{ o.company_name or '' }}</td>
         <td class="center dl-actions">
           <div class="dropdown">
-            <button class="btn btn-sm btn-outline-primary py-0 px-1 dropdown-toggle"
-                    type="button" data-bs-toggle="dropdown" data-bs-strategy="fixed"
+            <button class="btn btn-sm btn-outline-primary py-0 px-1"
+                    type="button" onclick="openActionsModal(this)"
                     aria-expanded="false" title="Actions">
               <i class="bi bi-eye" style="font-size:0.72rem;"></i>
             </button>
@@ -703,7 +743,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
                 </a>
               </li>
 
-              {% if o.status != 'cancelled' and (not o.has_any_results or o.edit_unlocked) %}
+              {% if o.status != 'cancelled' and (not o.has_any_results or o.edit_unlocked) and can('update_order_status') %}
               <li>
                 <a class="dropdown-item" href="{{ url_for('orders.edit_order', order_id=o.id) }}">
                   <i class="bi bi-pencil-square text-primary"></i> Edit Order
@@ -731,7 +771,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 
               <li><hr class="dropdown-divider"></li>
 
-              {% if o.balance_due > 0.01 %}
+              {% if o.balance_due > 0.01 and can('view_billing') %}
               <li>
                 <a class="dropdown-item fw-semibold text-success" href="{{ url_for('billing.invoice', order_id=o.id) }}">
                   <i class="bi bi-cash-coin"></i> Receive Payment
@@ -740,7 +780,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
               </li>
               {% endif %}
 
-              {% if o.status == 'approved' and o.balance_due <= 0.01 %}
+              {% if o.status == 'approved' and o.balance_due <= 0.01 and can('view_reports') %}
               <li>
                 <a class="dropdown-item" href="{{ url_for('reports.order_pdf', order_id=o.id) }}">
                   <i class="bi bi-file-earmark-medical text-primary"></i> Report PDF
@@ -765,7 +805,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
               </li>
               {% endif %}
 
-              {% if o.status != 'cancelled' and o.has_any_results and not o.edit_unlocked and current_user.role == 'admin' %}
+              {% if o.status != 'cancelled' and o.has_any_results and not o.edit_unlocked and can('manage_orders') %}
               <li>
                 <form method="POST" action="{{ url_for('orders.unlock_order', order_id=o.id) }}" class="d-inline">
                   <button type="submit" class="dropdown-item">
@@ -775,7 +815,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
               </li>
               {% endif %}
 
-              {% if o.status == 'cancelled' and current_user.role == 'admin' %}
+              {% if o.status == 'cancelled' and can('manage_orders') %}
               <li>
                 <form method="POST" action="{{ url_for('orders.un_cancel_order', order_id=o.id) }}" class="d-inline"
                       onsubmit="return confirm('Restore this cancelled order?Any refund will be reversed.');">
@@ -796,7 +836,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
               <li><hr class="dropdown-divider"></li>
               <li>
                 <a class="dropdown-item text-danger fw-semibold" href="#"
-                   onclick="openCancelModal(event, {{ o.id }}, '{{ o.order_code }}', '{{ o.patient.full_name|e }}', {{ o.paid_amount or 0 }});">
+                   onclick="openCancelModal(event, {{ o.id }}, '{{ o.order_code }}', '{{ o.patient_display_name|e }}', {{ o.paid_amount or 0 }});">
                   <i class="bi bi-x-circle"></i> Cancel Order
                 </a>
               </li>
@@ -828,6 +868,21 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
   </div>
   {% endif %}
 
+</div>
+
+{# ============ ORDER ACTIONS MODAL ============ #}
+<div class="modal fade" id="orderActionsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:0;">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-eye"></i> Order Actions</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <ul id="orderActionsList" class="list-unstyled mb-0"></ul>
+      </div>
+    </div>
+  </div>
 </div>
 
 {# ============ CANCEL ORDER MODAL ============ #}
@@ -865,8 +920,17 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 
 {% block scripts %}
 <script>
+function openActionsModal(btn) {
+  var menu = btn.closest('.dropdown').querySelector('.dropdown-menu');
+  document.getElementById('orderActionsList').innerHTML = menu.innerHTML;
+  var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('orderActionsModal'));
+  modal.show();
+}
+
 function openCancelModal(event, orderId, orderCode, patientName, paidAmount) {
   event.preventDefault();
+  var am = bootstrap.Modal.getInstance(document.getElementById('orderActionsModal'));
+  if (am) am.hide();
   var form = document.getElementById('cancelOrderForm');
   form.action = '/orders/' + orderId + '/cancel';
   document.getElementById('cancelOrderLabel').textContent = 'Lab # ' + orderCode + ' — ' + patientName;

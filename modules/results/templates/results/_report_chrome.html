@@ -1,0 +1,54 @@
+/* ===== Shared Lab Report chrome: header divider + patient info box =====
+   Included by results/report.html and orders/print.html so both
+   render pixel-identical header and patient-details components.
+   Metrics mirror modules/reports/pdf/header.py + patient_box.py. */
+
+/* ---------- Header divider — matches pdf HRFlowable(thickness=1.5) ---------- */
+.rep-head-divider {
+  border-bottom: 1.5pt solid {{ branding.header_divider_color or branding.primary_color or '#0d6efd' }};
+  margin: 1mm 0;
+}
+.rep-contact-seg + .rep-contact-seg { margin-left: 3mm; }
+
+/* ---------- Patient info box — matches pdf/patient_box.py ---------- */
+.pbox-rowspace {
+  border-radius: 10px !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1px solid #adb5bd !important;
+}
+.pbox-rowspace tr { height: auto; }
+.pbox-rowspace td, .pbox-rowspace th { border: 0 !important; }
+
+/* ---------- Patient box: 5 equal columns, shaded label rows ---------- */
+.pbox-rowspace { table-layout: fixed !important; }
+.pbox-rowspace td,
+.pbox-rowspace td div,
+.pbox-rowspace td span {
+  white-space: nowrap !important;
+}
+.pbox-rowspace td {
+  padding: 2pt 4pt !important;
+}
+.pbox-rowspace tr.pbox-lrow > td {
+  background: #f1f3f5 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.pbox-rowspace tr.pbox-lrow > td.pbox-qr,
+.pbox-rowspace td.pbox-qr {
+  background: #fff !important;
+}
+.pbox-rowspace tr.pbox-lrow td div,
+.pbox-rowspace tr.pbox-lrow td span {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #000 !important;
+  line-height: 14px !important;
+}
+.pbox-rowspace tr.pbox-vrow td div,
+.pbox-rowspace tr.pbox-vrow td span {
+  font-size: 11px !important;
+  color: #000 !important;
+  line-height: 13px !important;
+}

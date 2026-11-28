@@ -152,6 +152,7 @@ def order_pdf(order_id):
         return redirect(url_for('orders.view_order', order_id=order.id))
 
     # If a single item is requested, use the new block-builder so it looks like batch
+    item_id = request.args.get('item', type=int)
     if item_id is not None:
         from .pdf.generator import _build_report_buffer
         # Find the item
@@ -330,35 +331,60 @@ def outsourced():
 @reports_bp.route('/print-batch')
 @login_required
 def print_batch():
-    """One continuous PDF with the same style as single-test printing."""
+    """One continuous PDF packing many reports onto shared pages.
+
+    ?items=1,2,3          selected top-level item ids (any orders)
+    ?mode=order|item      'order' = one report per patient (default),
+                          'item'  = one report per selected test
+    """
     ids = request.args.get('items', '')
     item_ids = [int(x) for x in ids.split(',') if x.strip().isdigit()]
     if not item_ids:
         abort(400, "No items selected")
 
-    from modules.orders.models import Order, OrderItem
-    from .pdf_generator import generate_report_pdf
+    mode = request.args.get('mode', 'order').strip().lower()
+    if mode not in ('order', 'item'):
+        mode = 'order'
 
-    items = OrderItem.query.filter(OrderItem.id.in_(item_ids)).all()
+    from modules.orders.models import Order, OrderItem
+
+    items = (OrderItem.query
+             .filter(OrderItem.id.in_(item_ids))
+             .order_by(OrderItem.id)
+             .all())
     if not items:
         abort(404)
 
-    order = Order.query.get(items[0].order_id)
-    if not order:
+    order_items = []
+    if mode == 'item':
+        # one report block per selected test
+        for it in items:
+            o = Order.query.get(it.order_id)
+            if o:
+                order_items.append((o, [it]))
+    else:
+        # one report block per patient, containing all selected tests
+        by_order = {}
+        for it in items:
+            by_order.setdefault(it.order_id, []).append(it)
+        for oid, its in by_order.items():
+            o = Order.query.get(oid)
+            if not o:
+                continue
+            idset = {i.id for i in its}
+            chosen = [t for t in o.top_level_items if t.id in idset]
+            order_items.append((o, chosen or o.top_level_items))
+
+    if not order_items:
         abort(404)
 
-    selected_ids = [it.id for it in items if it.order_id == order.id]
-    all_top = order.top_level_items
-    chosen = [t for t in all_top if t.id in selected_ids]
-    if not chosen:
-        chosen = None
-
-    from .pdf.generator import _build_report_buffer
-    buffer = _build_report_buffer(order, items_override=chosen)
+    from .pdf.generator import generate_batch_pdf
+    buffer = generate_batch_pdf(order_items)
+    first_code = order_items[0][0].order_code
     return send_file(
         buffer,
         mimetype='application/pdf',
-        download_name=f'reports_{order.order_code}.pdf',
+        download_name=f'reports_{first_code}.pdf',
         as_attachment=False,
     )
 

@@ -10,8 +10,9 @@ from modules.orders.models import Order, OrderItem, OrderStatus
 
 
 def can_verify(user):
-    """Only admin and doctor (pathologist) may verify/approve."""
-    return bool(user and user.is_authenticated and user.role in ('admin', 'doctor'))
+    """Report verification is controlled by the 'verify_results' duty."""
+    fn = getattr(user, 'can', None)
+    return bool(user and user.is_authenticated and fn and fn('verify_results'))
 
 
 def item_label(item):

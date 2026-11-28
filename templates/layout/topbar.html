@@ -25,44 +25,6 @@
   <!-- Right-side actions -->
   <div class="topbar-actions">
 
-    <!-- ================= THEME PICKER ================= -->
-    <div class="dropdown">
-      <button class="btn btn-light"
-              type="button"
-              data-bs-toggle="dropdown"
-              data-bs-auto-close="true"
-              title="Change theme"
-              id="themePickerBtn"
-              aria-label="Change theme">
-        <i class="bi bi-palette" id="themePickerIcon"></i>
-      </button>
-      <ul class="dropdown-menu dropdown-menu-end theme-picker-menu"
-          style="min-width: 240px;">
-        <li class="px-3 py-2 border-bottom">
-          <div class="fw-semibold small">Theme</div>
-          <div class="text-muted" style="font-size: 0.72rem;">
-            Saved to your account
-          </div>
-        </li>
-        {% for t in themes %}
-          <li>
-            <button type="button"
-                    class="dropdown-item theme-option d-flex align-items-center gap-2"
-                    data-theme-key="{{ t.key }}">
-              <span class="theme-swatch"
-                    style="background: {{ t.preview }};"></span>
-              <i class="bi {{ t.icon }}"></i>
-              <span>{{ t.label }}</span>
-              <i class="bi bi-check2 ms-auto theme-check"
-                 data-theme-match="{{ t.key }}"
-                 style="display: none;"></i>
-            </button>
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
-    <!-- =============== /THEME PICKER ================= -->
-
     <!-- Notifications -->
     <div class="dropdown">
       <button class="btn btn-light position-relative" data-bs-toggle="dropdown">

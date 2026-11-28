@@ -238,7 +238,7 @@ table[class$="-table"] tbody td {
       {% for o in orders %}
       <tr>
         <td><code>{{ o.order_code }}</code></td>
-        <td><b>{{ o.patient.full_name }}</b></td>
+        <td><b>{{ o.patient_display_name }}</b></td>
         <td>{{ o.patient.patient_code }}</td>
         <td>{{ o.sample_collected_at | localtime('%d-%b-%Y %I:%M %p') if o.sample_collected_at else '—' }}</td>
         <td class="text-center">{{ o.top_level_items | length }}</td>

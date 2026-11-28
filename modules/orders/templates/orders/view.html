@@ -365,7 +365,7 @@ table[class$="-table"] tbody td {
         Lab # <code>{{ order.order_code }}</code>
       </h3>
       <div class="sub">
-        {{ order.patient.full_name }} · {{ order.patient.patient_code }}
+        {{ order.patient_display_name }} · {{ order.patient.patient_code }}
         · Registered {{ order.created_at | localtime('%d/%m/%Y %I:%M %p') }}
       </div>
     </div>
@@ -374,17 +374,19 @@ table[class$="-table"] tbody td {
          class="btn btn-sm btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Back
       </a>
+      {% if can('enter_results') %}
       <a href="{{ url_for('results.enter', order_id=order.id) }}"
          class="btn btn-sm btn-outline-primary">
         <i class="bi bi-pencil-square"></i> Enter Results
       </a>
+      {% endif %}
       <a href="{{ url_for('labels.print_labels', order_id=order.id) }}"
          class="btn btn-sm btn-outline-dark" target="_blank">
         <i class="bi bi-upc-scan"></i> Labels
       </a>
 
       {% set pcr_items = order.top_level_items | selectattr('test.result_format', 'equalto', 'pcr') | list %}
-      {% if pcr_items %}
+      {% if pcr_items and can('enter_results') %}
       <a href="{{ url_for('results.enter_pcr', item_id=pcr_items[0].id) }}"
          class="btn btn-sm btn-outline-info">
         <i class="bi bi-clipboard2-pulse"></i> PCR Details
@@ -392,7 +394,7 @@ table[class$="-table"] tbody td {
       </a>
       {% endif %}
 
-      {% if current_user.role in ['admin', 'doctor'] %}
+      {% if can('verify_results') %}
       <button type="button"
               class="btn btn-sm btn-success"
               id="approveSelectedBtn"
@@ -457,12 +459,12 @@ table[class$="-table"] tbody td {
     <div class="row-item">
       <span class="key">Age / Gender:</span>
       <span class="val">
-        {{ order.patient.compute_age() or '—' }} / {{ order.patient.gender or '—' }}
+        {{ order.patient_display_age or '—' }} / {{ order.patient_display_gender or '—' }}
       </span>
     </div>
     <div class="row-item">
       <span class="key">Phone:</span>
-      <span class="val">{{ order.patient.phone or '—' }}</span>
+      <span class="val">{{ order.patient_display_phone or '—' }}</span>
     </div>
     <div class="row-item">
       <span class="key">Sample collected:</span>
@@ -496,7 +498,7 @@ table[class$="-table"] tbody td {
         <thead>
           <tr>
             <th class="col-check">
-              {% if current_user.role in ['admin', 'doctor'] %}
+              {% if can('verify_results') %}
               <input type="checkbox" id="checkAll" onclick="toggleAll(this)"
                      title="Select all unverified tests">
               {% endif %}
@@ -515,7 +517,7 @@ table[class$="-table"] tbody td {
               {# ---------- Panel header row ---------- #}
               <tr class="panel-header {% if item.is_verified %}verified{% endif %}">
                 <td class="col-check">
-                  {% if current_user.role in ['admin', 'doctor'] %}
+                  {% if can('verify_results') %}
                     {% if item.is_verifiable and not item.is_verified %}
                       <input type="checkbox" name="item_ids" value="{{ item.id }}"
                              class="item-check" onclick="onItemToggle()">
@@ -565,7 +567,7 @@ table[class$="-table"] tbody td {
               {# ---------- Standalone test row ---------- #}
               <tr class="{% if item.is_verified %}verified{% endif %}">
                 <td class="col-check">
-                  {% if current_user.role in ['admin', 'doctor'] %}
+                  {% if can('verify_results') %}
                     {% if item.is_verifiable and not item.is_verified %}
                       <input type="checkbox" name="item_ids" value="{{ item.id }}"
                              class="item-check" onclick="onItemToggle()">

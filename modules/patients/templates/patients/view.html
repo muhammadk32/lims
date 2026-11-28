@@ -22,11 +22,14 @@
             Registered {{ patient.created_at | localtime('%Y-%m-%d') }}
           </p>
         </div>
-        {% if current_user.role in ['admin', 'receptionist'] %}
+        {% if can('edit_patient') or can('delete_patient') %}
         <div class="d-flex gap-2">
+          {% if can('edit_patient') %}
           <a href="{{ url_for('patients.edit_patient', patient_id=patient.id) }}" class="btn btn-outline-secondary">
             <i class="bi bi-pencil"></i> Edit
           </a>
+          {% endif %}
+          {% if can('delete_patient') %}
           <form
             method="POST"
             action="{{ url_for('patients.delete_patient', patient_id=patient.id) }}"
@@ -36,6 +39,7 @@
               <i class="bi bi-trash"></i> Archive
             </button>
           </form>
+          {% endif %}
         </div>
         {% endif %}
       </div>

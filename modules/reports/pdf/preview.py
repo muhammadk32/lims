@@ -61,26 +61,29 @@ def build_preview_pdf():
     except Exception as e:
         story.append(Paragraph(f'(header unavailable: {e})', lbl))
 
-    # ---- Sample patient box (visual only) ----
-    # ---- Sample 4-column patient box + QR (visual only) ----
-    lbl_s = ParagraphStyle('PvLbl', fontName=font, fontSize=size - 1.5,
-                           leading=size + 0.5,
-                           textColor=colors.HexColor('#495057'))
-    val_s = ParagraphStyle('PvVal', fontName=font, fontSize=size + 0.5,
-                           leading=size + 2)
+    # ---- Sample 5-column patient box + QR (visual only) ----
+    lbl_s = ParagraphStyle('PvLbl', fontName='Helvetica-Bold', fontSize=9,
+                           leading=10.5, alignment=1,
+                           textColor=colors.black)
+    val_s = ParagraphStyle('PvVal', fontName=font, fontSize=8.25,
+                           leading=9.75, alignment=1)
     def _blk(l, v):
         return [Paragraph(l, lbl_s), Paragraph(v, val_s)]
 
     from reportlab.platypus import Table, TableStyle, Image
     sample_rows = [
-        [_blk('Patient Name:', 'SAMPLE PATIENT')[0], _blk('Registered At:', 'CURE CLINICAL LAB')[0],
-         _blk('Reference:', 'Walk-in')[0],            _blk('Patient No:', 'P99999')[0]],
-        [_blk('Patient Name:', 'SAMPLE PATIENT')[1], _blk('Registered At:', 'CURE CLINICAL LAB')[1],
-         _blk('Reference:', 'Walk-in')[1],            _blk('Patient No:', 'P99999')[1]],
-        [_blk('Age/Gender:', '35 / Male')[0],         _blk('Registered On:', '08-Oct-2026 12:00 PM')[0],
-         _blk('Consultant:', 'DR SAMPLE')[0],         _blk('Case No:', '1026-999')[0]],
-        [_blk('Age/Gender:', '35 / Male')[1],         _blk('Registered On:', '08-Oct-2026 12:00 PM')[1],
-         _blk('Consultant:', 'DR SAMPLE')[1],         _blk('Case No:', '1026-999')[1]],
+        [_blk('MR #:', 'MR-001')[0],              _blk('Patient Name:', 'SAMPLE PATIENT')[0],
+         _blk('Registered At:', 'CURE CLINICAL LAB')[0], _blk('Reference:', 'Walk-in')[0],
+         _blk('Case # / Lab #:', '1026-999')[0]],
+        [_blk('MR #:', 'MR-001')[1],              _blk('Patient Name:', 'SAMPLE PATIENT')[1],
+         _blk('Registered At:', 'CURE CLINICAL LAB')[1], _blk('Reference:', 'Walk-in')[1],
+         _blk('Case # / Lab #:', '1026-999')[1]],
+        [_blk('Mobile #:', '0300-888844')[0],      _blk('Age/Gender:', '35 / Male')[0],
+         _blk('Registered On:', '08-Oct-2026 12:00 PM')[0], _blk('Consultant:', 'DR SAMPLE')[0],
+         _blk('Patient #:', 'P99999')[0]],
+        [_blk('Mobile #:', '0300-888844')[1],      _blk('Age/Gender:', '35 / Male')[1],
+         _blk('Registered On:', '08-Oct-2026 12:00 PM')[1], _blk('Consultant:', 'DR SAMPLE')[1],
+         _blk('Patient #:', 'P99999')[1]],
     ]
 
     # QR (only if enabled)
@@ -100,24 +103,27 @@ def build_preview_pdf():
     for i, r in enumerate(sample_rows):
         r.append(qr_cell if i == 0 else '')
 
-    col_widths = [42*mm, 42*mm, 42*mm, 30*mm]
+    col_widths = [28*mm] * 5
     if show_qr:
         col_widths.append(26*mm)
 
     tbl = Table(sample_rows, colWidths=col_widths)
     tbl_style = [
-        ('BOX', (0,0), (-1,-1), 0.4, colors.HexColor('#adb5bd')),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('LEFTPADDING', (0,0), (-1,-1), 4),
-        ('RIGHTPADDING', (0,0), (-1,-1), 4),
+        ('BOX', (0,0), (-1,-1), 0.75, colors.HexColor('#adb5bd')),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 3),
+        ('RIGHTPADDING', (0,0), (-1,-1), 3),
         ('TOPPADDING', (0,0), (-1,-1), 1),
         ('BOTTOMPADDING', (0,0), (-1,-1), 1),
+        ('BACKGROUND', (0,0), (4,0), colors.HexColor('#f1f3f5')),
+        ('BACKGROUND', (0,2), (4,2), colors.HexColor('#f1f3f5')),
     ]
     if show_qr:
         tbl_style += [
-            ('SPAN', (4, 0), (4, 3)),
-            ('VALIGN', (4, 0), (4, 3), 'MIDDLE'),
-            ('ALIGN', (4, 0), (4, 3), 'CENTER'),
+            ('BACKGROUND', (5, 0), (5, 3), colors.white),
+            ('SPAN', (5, 0), (5, 3)),
+            ('VALIGN', (5, 0), (5, 3), 'MIDDLE'),
+            ('ALIGN', (5, 0), (5, 3), 'CENTER'),
         ]
     tbl.setStyle(TableStyle(tbl_style))
     story.append(tbl)

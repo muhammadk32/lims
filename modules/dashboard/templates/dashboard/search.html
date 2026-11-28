@@ -56,7 +56,7 @@
             {% for o in orders %}
             <tr>
               <td><code>{{ o.order_code }}</code></td>
-              <td>{{ o.patient.full_name }}</td>
+              <td>{{ o.patient_display_name }}</td>
               <td><span class="badge bg-secondary">{{ o.status }}</span></td>
               <td class="text-end">
                 <a href="{{ url_for('orders.view_order', order_id=o.id) }}"

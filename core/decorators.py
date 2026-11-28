@@ -40,7 +40,12 @@ def permission_required(permission: str):
                     return jsonify({'ok': False, 'error': 'Not authenticated'}), 401
                 return redirect(url_for('auth.login'))
 
-            if not has_permission(current_user.role, permission):
+            can_fn = getattr(current_user, 'can', None)
+            allowed = (
+                can_fn(permission) if callable(can_fn)
+                else has_permission(getattr(current_user, 'role', ''), permission)
+            )
+            if not allowed:
                 if _wants_json():
                     return jsonify({'ok': False, 'error': 'Forbidden'}), 403
                 flash('You do not have permission to do that.', 'danger')

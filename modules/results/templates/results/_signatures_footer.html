@@ -1,10 +1,14 @@
-{% if report_signatures %}
 <div class="rep-signatures">
 
-  <div class="verified-line">
-    Electronically verified report. No signature(s) required.
+  <div class="rep-disclaimer">
+    All results should be interpreted and correlated with clinical history.
   </div>
 
+  <div class="rep-verified-band">
+    Electronically Verified Report, No Signature(s) required. Not valid for any court of law.
+  </div>
+
+  {% if report_signatures %}
   <div class="rep-sig-grid">
     {% for sig in report_signatures %}
       <div class="rep-sig-item">
@@ -18,6 +22,6 @@
       </div>
     {% endfor %}
   </div>
+  {% endif %}
 
 </div>
-{% endif %}

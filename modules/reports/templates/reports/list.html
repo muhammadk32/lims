@@ -1307,6 +1307,19 @@ html body table.rp-sub-table td:nth-child(8) a {
           Report Header: {% if hdr_on %}ON{% else %}OFF{% endif %}
         </button>
       </form>
+      <label title="How selected reports are grouped in the batch PDF"
+             style="display:inline-flex;align-items:center;gap:6px;
+                    font-size:0.72rem;font-weight:700;text-transform:uppercase;
+                    letter-spacing:0.04em;color:#6c757d;">
+        Batch:
+        <select id="batch-mode"
+                style="font-size:0.78rem;font-weight:600;text-transform:none;
+                       letter-spacing:normal;padding:4px 8px;border:1px solid #ced4da;
+                       border-radius:4px;background:#fff;color:#212529;">
+          <option value="order">Per patient</option>
+          <option value="item">Per test</option>
+        </select>
+      </label>
       <div class="rp-count">{{ items|length }} report{{ 's' if items|length != 1 }}</div>
     </div>
   </div>
@@ -1399,11 +1412,11 @@ html body table.rp-sub-table td:nth-child(8) a {
           <td class="lab">{{ o.order_code }}</td>
           <td class="num">{{ o.id }}</td>
           <td>{{ o.patient.patient_code or '—' }}</td>
-          <td style="font-weight:600;">{{ o.patient.full_name or '—' }}</td>
-          <td>{{ o.patient.gender or '—' }}</td>
+          <td style="font-weight:600;">{{ o.patient_display_name or '—' }}</td>
+          <td>{{ o.patient_display_gender or '—' }}</td>
           <td>{{ o.patient.mrn or '—' }}</td>
           <td class="num" style="white-space: nowrap;">{{ o.created_at | localtime('%d/%m/%y %H:%M') }}</td>
-          <td class="num" style="white-space: nowrap;">{{ o.patient.phone or '—' }}</td>
+          <td class="num" style="white-space: nowrap;">{{ o.patient_display_phone or '—' }}</td>
           <td>{{ o.referred_by_name or (o.doctor.full_name if o.doctor else '—') }}</td>
           <td>{{ o.company_name or '—' }}</td>
           </tr>
@@ -1507,7 +1520,9 @@ function handlePrint(clickedUrl, clickedItemId) {
     if (checked[i].getAttribute('data-item') == clickedItemId) clickedChecked = true;
   }
   if (!clickedChecked) ids.push(clickedItemId);
-  window.open('/reports/print-batch?items=' + ids.join(','), '_blank');
+  var modeEl = document.getElementById('batch-mode');
+  var mode = modeEl ? modeEl.value : 'order';
+  window.open('/reports/print-batch?items=' + ids.join(',') + '&mode=' + mode, '_blank');
 }
 </script>
 </div>

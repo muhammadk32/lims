@@ -124,7 +124,7 @@ def outsourced_report(date_from, date_to, lab_id=None, status=None):
             'order_id': o.id,
             'order_code': o.order_code,
             'created_at': o.created_at,
-            'patient_name': (o.patient.full_name if o.patient else '-'),
+            'patient_name': (o.patient_display_name or '-'),
             'test_code': t.code,
             'test_name': t.name,
             'lab_name': (t.laboratory_ref.name if getattr(t, 'laboratory_ref', None) else '-'),
