@@ -855,6 +855,11 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         'PanelSub', parent=styles['Normal'], fontSize=9.5,
         textColor=colors.HexColor('#212529'), leftIndent=10,
     )
+    panel_test_style = ParagraphStyle(
+        'PanelTest', parent=styles['Normal'], fontSize=9.5,
+        fontName='Helvetica-Bold',
+        textColor=colors.HexColor('#212529'), leftIndent=10,
+    )
     section_header_style = ParagraphStyle(
         'SectionHdr', parent=styles['Normal'], fontSize=11,
         fontName='Helvetica-Bold', textColor=colors.black,
@@ -909,7 +914,6 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     _qual_span_rows = set()
     _panel_rows = set()
     _banner_rows = set()
-    _item_dates_rows = set()
 
     def prev_values_for(name, count=None):
         priors = previous_map.get((name or '').lower(), [])
@@ -1171,6 +1175,33 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         return any(_repeat_map.get(getattr(c, 'id', None))
                    for c in (getattr(it, 'children', None) or []))
 
+    def _banner_cell_for(it):
+        """Light-blue banner cell: '> name' left, this item's own
+        Collection/Reporting dates stacked right — identical for panels
+        and single-parameter tests."""
+        _avail_w = content_width if content_width else (170 * mm)
+        from .base import _fmt_dt_pretty as _fdt, _reporting_dt as _rdt
+        _coll = _fdt(getattr(order, 'sample_collected_at', None)
+                     or getattr(order, 'created_at', None)) or '-'
+        _rep = _fdt(_rdt(order, [it])) or '-'
+        _dates = Paragraph(
+            f'<b>Collection Date:</b> {_coll}<br/>'
+            f'<b>Reporting Date:</b> {_rep}',
+            ParagraphStyle('PanelBannerDates', parent=styles['Normal'],
+                           alignment=2, fontSize=7, leading=9,
+                           textColor=colors.HexColor('#495057')))
+        _bt = Table(
+            [[Paragraph('> ' + it.test.name, panel_header_style), _dates]],
+            colWidths=[(_avail_w - 10) * 0.60, (_avail_w - 10) * 0.40])
+        _bt.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        return _bt
+
     # ---- Group items by category in clinical/department order ----
     # Configured LabDepartment.code wins when the category name matches a
     # department; otherwise a clinical keyword rank, then name. Uncategorized
@@ -1337,29 +1368,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             # Banner: bold blue test name on the left, Collection/Reporting
             # dates stacked on the right — the single unified date placement
             # for every report (single-test and batch alike).
-            _avail_w = content_width if content_width else (170 * mm)
-            from .base import _fmt_dt_pretty as _fdt_banner, _reporting_dt as _rdt_banner
-            _coll_lbl = _fdt_banner(
-                getattr(order, 'sample_collected_at', None)
-                or getattr(order, 'created_at', None)) or '-'
-            _rep_lbl = _fdt_banner(_rdt_banner(order, [item])) or '-'
-            _dates_cell = Paragraph(
-                f'<b>Collection Date:</b> {_coll_lbl}<br/>'
-                f'<b>Reporting Date:</b> {_rep_lbl}',
-                ParagraphStyle('PanelBannerDates', parent=styles['Normal'],
-                               alignment=2, fontSize=7, leading=9,
-                               textColor=colors.HexColor('#495057')))
-            _banner_tbl = Table(
-                [[Paragraph('> ' + item.test.name, panel_header_style), _dates_cell]],
-                colWidths=[(_avail_w - 10) * 0.60, (_avail_w - 10) * 0.40])
-            _banner_tbl.setStyle(TableStyle([
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('LEFTPADDING', (0, 0), (-1, -1), 0),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-                ('TOPPADDING', (0, 0), (-1, -1), 0),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-            ]))
-            _banner_cell = _banner_tbl
+            _banner_cell = _banner_cell_for(item)
             if _panel_qual:
                 panel_cells = [
                     _banner_cell,
@@ -1446,12 +1455,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     child_is_pcr = (child.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
                     if _panel_qual:
                         row = [
-                            Paragraph(child.test.name, panel_sub_style),
+                            Paragraph(child.test.name, panel_test_style),
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
                         ]
                     else:
                         row = [
-                            Paragraph(child.test.name, panel_sub_style),
+                            Paragraph(child.test.name, panel_test_style),
                             Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.result_value),
                             Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_ctr),
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
@@ -1533,23 +1542,15 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     row_idx += 1
                     _last_sec_head = _item_sec
 
-                # Standalone tests have no banner row — show this item's own
-                # Collection/Reporting dates on a slim right-aligned row,
-                # matching the panel-banner placement used everywhere else.
-                from .base import _fmt_dt_pretty as _fdt_s, _reporting_dt as _rdt_s
-                _sc = _fdt_s(getattr(order, 'sample_collected_at', None)
-                             or getattr(order, 'created_at', None)) or '-'
-                _sr = _fdt_s(_rdt_s(order, [item])) or '-'
-                _dts = Paragraph(
-                    f'Collection Date: {_sc} &nbsp;&nbsp; Reporting Date: {_sr}',
-                    ParagraphStyle('ItemDatesLine', parent=styles['Normal'],
-                                   alignment=2, fontSize=7, leading=9,
-                                   textColor=colors.HexColor('#495057')))
-                _drow = [_dts] + [Paragraph('', cell_style)] * (3 + nprev_i + rep_item)
-                data.append(_drow)
+                # Same light-blue banner as multi-parameter panels:
+                # '> name' on the left, this item's Collection/Reporting
+                # dates stacked on the right.
+                _bn = [_banner_cell_for(item)]
+                _bn += [Paragraph('', cell_style)] * (3 + nprev_i + rep_item)
+                data.append(_bn)
                 _data_rep.append((rep_item, nprev_i))
+                _banner_rows.add(row_idx)
                 _qual_span_rows.add(row_idx)
-                _item_dates_rows.add(row_idx)
                 row_idx += 1
 
                 # Print column headers right before the first flat test row
@@ -1683,11 +1684,6 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#dbeafe')))
                         zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#adb5bd')))
                         zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
-                for _r in _item_dates_rows:
-                    if start_idx <= _r < sep_idx:
-                        _lr = _r - start_idx
-                        zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
-                        zebra_cmds.append(('BOTTOMPADDING', (0, _lr), (-1, _lr), 1))
                 _res_col = 1 if _chunk_is_qual else 3
                 for _r in abnormal_rows:
                     if start_idx <= _r < sep_idx:
@@ -1760,11 +1756,6 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#dbeafe')))
                     zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#adb5bd')))
                     zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
-            for _r in _item_dates_rows:
-                if start_idx <= _r < len(data):
-                    _lr = _r - start_idx
-                    zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
-                    zebra_cmds.append(('BOTTOMPADDING', (0, _lr), (-1, _lr), 1))
             _res_col = 1 if _chunk_is_qual else 3
             for _r in abnormal_rows:
                 if start_idx <= _r:
@@ -1851,11 +1842,6 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#dbeafe')))
         style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.HexColor('#adb5bd')))
         style.append(('TOPPADDING', (0, _r), (-1, _r), 1))
-
-    # Slim per-item dates rows (batch standalone tests)
-    for _r in _item_dates_rows:
-        style.append(('TOPPADDING', (0, _r), (-1, _r), 1))
-        style.append(('BOTTOMPADDING', (0, _r), (-1, _r), 1))
 
     # Abnormal rows (light pink) — RESULT column is index 3 in the
     # quantitative layout (TEST, REF RANGE, UNIT, RESULT) and index 1 in

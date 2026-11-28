@@ -191,7 +191,7 @@
           {% if item.has_children %}
             {# ---- Panel header row ---- #}
             <tr class="panel-header-row">
-              <td colspan="{{ 6 if nsr.v else 5 }}">
+              <td colspan="{{ 6 if nsr.v else 5 }}" class="fw-bold">
                 <i class="bi bi-collection"></i> {{ item.test.name }}
                 <span class="badge bg-info ms-2">{{ item.children|length }} params</span>
               </td>
@@ -202,7 +202,7 @@
               {% set flag = check_result(rng(child.test, order), child.result_value) %}
               {% if flag == 'abnormal' %}{% set ns.abnormal_count = ns.abnormal_count + 1 %}{% endif %}
               <tr class="panel-child {% if flag == 'abnormal' %}abnormal-row{% endif %}">
-                <td>{{ child.test.name }}</td>
+                <td class="fw-bold">{{ child.test.name }}</td>
                 <td class="text-muted">{{ rng(child.test, order) or '—' }}</td>
                 <td class="text-muted">{{ child.test.unit or '—' }}</td>
                 <td><strong>{{ child.result_value or '—' }}</strong>{% if child.result_notes %}<div class="text-muted small fst-italic">{{ child.result_notes }}</div>{% endif %}</td>
@@ -229,7 +229,7 @@
             {% set flag = check_result(rng(item.test, order), item.result_value) %}
             {% if flag == 'abnormal' %}{% set ns.abnormal_count = ns.abnormal_count + 1 %}{% endif %}
             <tr class="{% if flag == 'abnormal' %}abnormal-row{% endif %}">
-              <td class="fw-semibold">{{ item.test.name }}</td>
+              <td class="fw-bold">{{ item.test.name }}</td>
               <td class="text-muted">{{ rng(item.test, order) or '—' }}</td>
               <td class="text-muted">{{ item.test.unit or '—' }}</td>
               <td><strong>{{ item.result_value or '—' }}</strong>{% if item.result_notes %}<div class="text-muted small fst-italic">{{ item.result_notes }}</div>{% endif %}</td>
