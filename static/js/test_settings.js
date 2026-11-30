@@ -70,6 +70,8 @@ window.TestSettings = (function () {
     const $id = document.getElementById('catId');
     const $name = document.getElementById('catName');
     const $desc = document.getElementById('catDescription');
+    const $reportNote = document.getElementById('catReportNote');
+    const $reportNoteApplyAll = document.getElementById('catReportNoteApplyAll');
     const $err = document.getElementById('catError');
     const $save = document.getElementById('catSaveBtn');
     const $spin = document.getElementById('catSpinner');
@@ -79,6 +81,8 @@ window.TestSettings = (function () {
       if ($id) $id.value = '';
       if ($name) $name.value = '';
       if ($desc) $desc.value = '';
+      if ($reportNote) $reportNote.value = '';
+      if ($reportNoteApplyAll) $reportNoteApplyAll.checked = false;
       if ($err) { $err.classList.add('d-none'); $err.textContent = ''; }
     }
 
@@ -110,6 +114,8 @@ window.TestSettings = (function () {
         if ($id) $id.value = row.dataset.catId || '';
         if ($name) $name.value = row.dataset.catName || '';
         if ($desc) $desc.value = row.dataset.catDescription || '';
+        if ($reportNote) $reportNote.value = row.dataset.catReportNote || '';
+        if ($reportNoteApplyAll) $reportNoteApplyAll.checked = row.dataset.catReportNoteApplyAll === '1';
         if ($title) $title.textContent = 'Edit Category';
         if ($saveText) $saveText.textContent = 'Save Changes';
         modal.show();
@@ -123,6 +129,8 @@ window.TestSettings = (function () {
         const id = $id ? $id.value : '';
         const name = ($name ? $name.value : '').trim();
         const description = ($desc ? $desc.value : '').trim();
+        const reportNote = ($reportNote ? $reportNote.value : '').trim();
+        const reportNoteApplyAll = $reportNoteApplyAll ? $reportNoteApplyAll.checked : false;
 
         if (!name) { showErr('Name is required.'); return; }
 
@@ -132,9 +140,9 @@ window.TestSettings = (function () {
         let result;
         if (id) {
           const url = (endpoints.update || '').replace('/0/', '/' + id + '/');
-          result = await postJSON(url, { name, description }, csrf);
+          result = await postJSON(url, { name, description, report_note: reportNote, report_note_apply_all: reportNoteApplyAll }, csrf);
         } else {
-          result = await postJSON(endpoints.create, { name, description }, csrf);
+          result = await postJSON(endpoints.create, { name, description, report_note: reportNote, report_note_apply_all: reportNoteApplyAll }, csrf);
         }
 
         if ($spin) $spin.classList.add('d-none');
@@ -182,9 +190,6 @@ window.TestSettings = (function () {
 
     // ---------- Enter key ----------
     if ($name) $name.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); $save.click(); }
-    });
-    if ($desc) $desc.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); $save.click(); }
     });
 

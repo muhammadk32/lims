@@ -90,6 +90,24 @@
         </div>
       </section>
 
+      <section class="tf-section">
+        <h2>Report Footnotes</h2>
+        <div class="tf-grid">
+          <div class="tf-field" style="grid-column: span 3;">
+            <label>Default Remarks / Clinical Note</label>
+            <textarea name="default_remarks" rows="3">{{ form.get('default_remarks') if form else (test.default_remarks if test else '') }}</textarea>
+          </div>
+          <div class="tf-field" style="grid-column: span 3;">
+            <label>Methodology / Instrument Note</label>
+            <textarea name="methodology_note" rows="3">{{ form.get('methodology_note') if form else (test.methodology_note if test else '') }}</textarea>
+          </div>
+          <div class="tf-field" style="grid-column: span 3;">
+            <label>Interpretation / Reference Guide</label>
+            <textarea name="interpretation_note" rows="8">{{ form.get('interpretation_note') if form else (test.interpretation_note if test else '') }}</textarea>
+          </div>
+        </div>
+      </section>
+
       <section class="tf-section tf-section-out">
         <label class="tf-check">
           <input type="checkbox" name="is_outsourced" id="is_outsourced"
@@ -117,7 +135,7 @@
       </section>
 
       <section class="tf-section">
-        <h2>Notes</h2>
+        <h2>Internal Notes</h2>
         <div class="tf-field">
           <textarea name="description" rows="2">{{ form.description if form else (test.description if test else '') }}</textarea>
         </div>

@@ -219,14 +219,18 @@ app = create_app()
 
 
 def _dev_bootstrap():
-    """First-run convenience: seed admin + test catalog if missing.
+    """First-run convenience: apply migrations + seed admin/test catalog.
 
     Runs only when executing `python app.py` directly.
     For controlled seeding use: flask seed-all
     """
     from core.models import User
+    from flask_migrate import upgrade
 
     with app.app_context():
+        print('[migrate] Applying database migrations...')
+        upgrade()
+
         if not User.query.filter_by(username='admin').first():
             admin = User(
                 username='admin',

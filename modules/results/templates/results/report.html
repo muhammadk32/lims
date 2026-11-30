@@ -114,6 +114,28 @@ table.rep-table tr.child td.test-name {
   padding-left: 20px;
   font-weight: 700;
 }
+tr.footnote-row td,
+tr.dept-note-row td {
+  background: #fff !important;
+  border-bottom: 1px solid #dee2e6;
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+}
+.report-footnote {
+  margin: 6px 0 10px;
+  padding: 6px 8px;
+  border: 1px solid #dee2e6;
+  background: #fbfcfd;
+  font-size: 8.5pt;
+  color: #495057;
+  line-height: 1.35;
+}
+.fn-block { margin: 2px 0 5px; }
+.fn-block strong { color: #212529; }
+.fn-text { white-space: pre-line; }
+.dept-note {
+  border-left: 3px solid #198754;
+}
 
 /* ---------- Signature panel ---------- */
 .rep-signatures {
@@ -320,6 +342,50 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {# ============ PATIENT INFO BOX (shared component) ============ #}
   {% include 'results/_patient_box.html' %}
 
+  {% macro footnote_blocks(test) %}
+    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
+      {% if test.default_remarks %}
+      <div class="fn-block"><strong>Default Remarks:</strong><div class="fn-text">{{ test.default_remarks }}</div></div>
+      {% endif %}
+      {% if test.methodology_note %}
+      <div class="fn-block"><strong>Methodology:</strong><div class="fn-text">{{ test.methodology_note }}</div></div>
+      {% endif %}
+      {% if test.interpretation_note %}
+      <div class="fn-block"><strong>Interpretation:</strong><div class="fn-text">{{ test.interpretation_note }}</div></div>
+      {% endif %}
+    {% endif %}
+  {% endmacro %}
+
+  {% macro dept_note_block(cat) %}
+    {% if cat and cat.report_note and cat.report_note_apply_all %}
+      <div class="fn-block dept-note"><div class="fn-text">{{ cat.report_note }}</div></div>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro footnote_row(test, colspan) %}
+    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
+    <tr class="footnote-row"><td colspan="{{ colspan }}">{{ footnote_blocks(test) }}</td></tr>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro dept_note_row(cat, colspan) %}
+    {% if cat and cat.report_note and cat.report_note_apply_all %}
+    <tr class="dept-note-row"><td colspan="{{ colspan }}">{{ dept_note_block(cat) }}</td></tr>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro footnote_div(test) %}
+    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
+    <div class="report-footnote">{{ footnote_blocks(test) }}</div>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro dept_note_div(cat) %}
+    {% if cat and cat.report_note and cat.report_note_apply_all %}
+    <div class="report-footnote dept-note"><div class="fn-text">{{ cat.report_note }}</div></div>
+    {% endif %}
+  {% endmacro %}
+
   {# ============ REPORT VARS ============ #}
   {% set _items = items_override if items_override is defined and items_override is not none else order.top_level_items %}
   {% set is_single_pcr = (_items|length == 1 and (_items[0].test.result_format or '')|lower in ('pcr','pcr_quant','molecular')) %}
@@ -336,15 +402,26 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% endif %}
 
   {# ============ RESULTS TABLE ============ #}
-  {% set ns = namespace(last_report='', last_cat='', std_table_open=false) %}
+  {% set ns = namespace(last_report='', last_cat='', std_table_open=false, dept_done=[]) %}
       {% for item in _items %}
         {% set rn = (item.test.report_name or '')|trim %}
         {% set mode = item.test.report_name_mode or 'C' %}
-        {% set cat = item.test.category_ref.name if item.test.category_ref else '' %}
+        {% set cat_obj = item.test.category_ref %}
+        {% set cat = cat_obj.name if cat_obj else '' %}
         {% set _fmt = (item.test.result_format or '')|lower %}
         {% set _open = (_first_fmt not in ('pcr','pcr_quant','molecular')) if loop.first else (((loop.previtem.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) or _fmt not in ('pcr','pcr_quant','molecular')) %}
         {% set _is_pcr = _fmt in ('pcr','pcr_quant','molecular') %}
         {% set _is_qual_panel = (not _is_pcr) and item.has_children and is_qualitative_panel(item, order) %}
+        {% set _outer_idx = loop.index0 %}
+        {% set _scan = namespace(found=false) %}
+        {% if cat_obj %}
+          {% for _later in _items %}
+            {% if loop.index0 > _outer_idx and _later.test and _later.test.category_ref and _later.test.category_ref.id == cat_obj.id %}
+              {% set _scan.found = true %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+        {% set _show_dept_note = cat_obj is not none and not _scan.found and cat_obj.id not in ns.dept_done and cat_obj.report_note and cat_obj.report_note_apply_all %}
 
         {% if _is_qual_panel %}
           {% if ns.std_table_open %}</tbody></table>{% set ns.std_table_open = false %}{% endif %}
@@ -391,6 +468,8 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
             {% set _tpl = pcr_tpl_by_test.get(item.test_id) %}
             {% include 'results/_pcr_result_block.html' %}
           </div>
+          {{ footnote_div(item.test) }}
+          {% if _show_dept_note %}{{ dept_note_div(cat_obj) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
         {% elif item.has_children %}
           {% if _is_qual_panel %}
             <tr class="panel-title">
@@ -404,12 +483,15 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                   {% if child.result_notes %}<div class="notes">{{ child.result_notes }}</div>{% endif %}
                 </td>
               </tr>
+              {{ footnote_row(child.test, 2) }}
             {% endfor %}
             {% if item.result and item.result.notes %}
               <tr class="child">
                 <td colspan="2"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
               </tr>
             {% endif %}
+            {{ footnote_row(item.test, 2) }}
+            {% if _show_dept_note %}{{ dept_note_row(cat_obj, 2) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
             </tbody></table>
           {% else %}
             <tr class="panel-title">
@@ -426,12 +508,15 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                 </td>
                 {% if nsr.v %}<td>{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
+              {{ footnote_row(child.test, 5 if nsr.v else 4) }}
             {% endfor %}
             {% if item.result and item.result.notes %}
               <tr class="child">
                 <td colspan="{{ 5 if nsr.v else 4 }}"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
               </tr>
             {% endif %}
+            {{ footnote_row(item.test, 5 if nsr.v else 4) }}
+            {% if _show_dept_note %}{{ dept_note_row(cat_obj, 5 if nsr.v else 4) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
           {% endif %}
         {% else %}
           <tr>
@@ -449,6 +534,8 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               <td colspan="{{ 5 if nsr.v else 4 }}"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>
             </tr>
           {% endif %}
+          {{ footnote_row(item.test, 5 if nsr.v else 4) }}
+          {% if _show_dept_note %}{{ dept_note_row(cat_obj, 5 if nsr.v else 4) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
         {% endif %}
       {% endfor %}
     {% if ns.std_table_open %}

@@ -190,6 +190,13 @@ def index():
             'categories': cats,
             'test_counts': counts,
             'uncategorized': uncategorized,
+            'category_footnotes': {
+                c.id: {
+                    'report_note': c.report_note or '',
+                    'report_note_apply_all': bool(c.report_note_apply_all),
+                }
+                for c in cats
+            },
         })
 
     elif tab == 'rates':
@@ -518,6 +525,9 @@ def new_test():
             normal_range=request.form.get('normal_range', '').strip() or None,
             unit=request.form.get('unit', '').strip() or None,
             description=request.form.get('description', '').strip() or None,
+            default_remarks=request.form.get('default_remarks', '').strip() or None,
+            methodology_note=request.form.get('methodology_note', '').strip() or None,
+            interpretation_note=request.form.get('interpretation_note', '').strip() or None,
             turnaround_hours=request.form.get('turnaround_hours', type=int) or 24,
             is_outsourced=bool(request.form.get('is_outsourced')),
             is_panel=is_panel,
@@ -588,6 +598,9 @@ def edit_test(test_id):
         test.normal_range = request.form.get('normal_range', '').strip() or None
         test.unit = request.form.get('unit', '').strip() or None
         test.description = request.form.get('description', '').strip() or None
+        test.default_remarks = request.form.get('default_remarks', '').strip() or None
+        test.methodology_note = request.form.get('methodology_note', '').strip() or None
+        test.interpretation_note = request.form.get('interpretation_note', '').strip() or None
         test.turnaround_hours = request.form.get('turnaround_hours', type=int) or 24
         test.sample_type = request.form.get('sample_type', '').strip() or None
         test.is_outsourced = bool(request.form.get('is_outsourced'))

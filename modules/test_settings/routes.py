@@ -83,7 +83,10 @@ def categories():
 def category_create():
     data = request.get_json(silent=True) or {}
     ok, error, cat = svc.create_category(
-        data.get('name', ''), data.get('description', '')
+        data.get('name', ''),
+        data.get('description', ''),
+        data.get('report_note', ''),
+        data.get('report_note_apply_all', False),
     )
     if not ok:
         return jsonify({'ok': False, 'error': error}), 400
@@ -91,6 +94,8 @@ def category_create():
     return jsonify({
         'ok': True, 'id': cat.id, 'name': cat.name,
         'description': cat.description or '',
+        'report_note': cat.report_note or '',
+        'report_note_apply_all': bool(cat.report_note_apply_all),
     })
 
 
@@ -100,7 +105,11 @@ def category_update(cat_id):
 
     data = request.get_json(silent=True) or {}
     ok, error = svc.update_category(
-        cat, data.get('name', ''), data.get('description', '')
+        cat,
+        data.get('name', ''),
+        data.get('description', ''),
+        data.get('report_note', ''),
+        data.get('report_note_apply_all', False),
     )
     if not ok:
         return jsonify({'ok': False, 'error': error}), 400
@@ -108,6 +117,8 @@ def category_update(cat_id):
     return jsonify({
         'ok': True, 'id': cat.id, 'name': cat.name,
         'description': cat.description or '',
+        'report_note': cat.report_note or '',
+        'report_note_apply_all': bool(cat.report_note_apply_all),
     })
 
 

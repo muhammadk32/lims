@@ -117,6 +117,69 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         'DeptHead', parent=styles['Normal'], fontSize=12,
         fontName='Helvetica-Bold', textColor=colors.black, alignment=1,
     )
+    footnote_style = ParagraphStyle(
+        'Footnote', parent=styles['Normal'], fontSize=8.5,
+        textColor=colors.HexColor('#495057'), leftIndent=12,
+        spaceBefore=1, leading=11,
+    )
+
+    def _nl_to_br(text):
+        from xml.sax.saxutils import escape as _esc
+        lines = str(text or '').replace('\r\n', '\n').replace('\r', '\n').split('\n')
+        out = []
+        for line in lines:
+            esc = _esc(line)
+            esc = re.sub(r'^( +)', lambda m: '&nbsp;' * len(m.group(1)), esc)
+            esc = esc.replace('\t', '&nbsp;&nbsp;&nbsp;&nbsp;')
+            out.append(esc)
+        return '<br/>'.join(out)
+
+    def _test_footnotes_html(test):
+        parts = []
+        if getattr(test, 'default_remarks', None):
+            parts.append('<b>Default Remarks:</b><br/>' + _nl_to_br(test.default_remarks))
+        if getattr(test, 'methodology_note', None):
+            parts.append('<b>Methodology:</b><br/>' + _nl_to_br(test.methodology_note))
+        if getattr(test, 'interpretation_note', None):
+            parts.append('<b>Interpretation:</b><br/>' + _nl_to_br(test.interpretation_note))
+        return '<br/><br/>'.join(parts)
+
+    def _footnote_cells(test, ncols):
+        html = _test_footnotes_html(test)
+        if not html:
+            return None
+        return [Paragraph(html, footnote_style)] + \
+               [Paragraph('', cell_style)] * (ncols - 1)
+
+    def _footnote_flowables(test):
+        html = _test_footnotes_html(test)
+        if not html:
+            return []
+        return [Spacer(1, 2 * mm), Paragraph(html, footnote_style)]
+
+    def _department_note_flowables(cat):
+        note = (getattr(cat, 'report_note', '') or '').strip()
+        if not note or not getattr(cat, 'report_note_apply_all', False):
+            return []
+        return [Spacer(1, 2 * mm), Paragraph(_nl_to_br(note), footnote_style)]
+
+    def _param_footnote_cells(test, ncols):
+        """Full-width sub-row beneath a panel parameter carrying its
+        Remarks / Methodology / Interpretation notes."""
+        parts = []
+        remarks = (getattr(test, 'default_remarks', None) or '').strip()
+        if remarks:
+            parts.append('<b>Remarks:</b><br/>' + _nl_to_br(remarks))
+        meth = (getattr(test, 'methodology_note', None) or '').strip()
+        if meth:
+            parts.append('<b>Methodology:</b><br/>' + _nl_to_br(meth))
+        interp = (getattr(test, 'interpretation_note', None) or '').strip()
+        if interp:
+            parts.append('<b>Interpretation:</b><br/>' + _nl_to_br(interp))
+        if not parts:
+            return None
+        return [Paragraph('<br/><br/>'.join(parts), footnote_style)] + \
+               [Paragraph('', cell_style)] * (ncols - 1)
 
     # Header row (used only if no categories exist)
     def fmt_date(d):
@@ -155,6 +218,9 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     _qual_span_rows = set()
     _panel_rows = set()
     _banner_rows = set()
+    _param_bg = {}        # row_idx -> alternating parameter-block background
+    _param_border = set() # row_idx -> crisp bottom border (block's last row)
+    _param_join = set()   # row_idx -> no divider above its footnote sub-row
 
     def prev_values_for(name, count=None):
         priors = previous_map.get((name or '').lower(), [])
@@ -475,11 +541,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         return 90
 
     class _SectionMarker:
-        __slots__ = ('name', 'test', 'has_children', 'children', 'result_value', 'report_name', 'report_name_mode')
-        def __init__(self, name, report_name='', report_name_mode='C'):
+        __slots__ = ('name', 'test', 'has_children', 'children', 'result_value', 'report_name', 'report_name_mode', 'category')
+        def __init__(self, name, report_name='', report_name_mode='C', category=None):
             self.name = name
             self.report_name = report_name
             self.report_name_mode = report_name_mode
+            self.category = category
             self.test = None
             self.has_children = False
             self.children = []
@@ -505,7 +572,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         if _cn != _last_cat:
             _last_cat = _cn
             if _cn:
-                _with_headers.append(_SectionMarker(_cn, report_name=(getattr(_it.test, 'report_name', None) or ''), report_name_mode=(getattr(_it.test, 'report_name_mode', 'C') or 'C')))
+                _with_headers.append(_SectionMarker(_cn, report_name=(getattr(_it.test, 'report_name', None) or ''), report_name_mode=(getattr(_it.test, 'report_name_mode', 'C') or 'C'), category=_c))
         _with_headers.append(_it)
 
     _section_header_rows = []
@@ -516,8 +583,49 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     _last_sec_head = None       # title of the last section heading emitted
 
     _with_headers = list(_with_headers)
+
+    _active_category = None
+    _active_has_rows = False
+    _last_qual = False
+    _last_rep = 0
+    _last_nprev = 0
+    _dept_note_done = set()
+
+    def _append_span_row(cells, rep, nprev, qual=False):
+        nonlocal row_idx
+        data.append(cells)
+        _data_rep.append((rep, nprev))
+        _qual_span_rows.add(row_idx)
+        if qual:
+            _qual_rows.add(row_idx)
+        row_idx += 1
+
+    def _flush_department_note():
+        nonlocal _active_category, _active_has_rows
+        cat = _active_category
+        had_rows = _active_has_rows
+        _active_category = None
+        _active_has_rows = False
+        if not cat:
+            return
+        cid = getattr(cat, 'id', id(cat))
+        if cid in _dept_note_done:
+            return
+        _dept_note_done.add(cid)
+        note = (getattr(cat, 'report_note', '') or '').strip()
+        if not note or not getattr(cat, 'report_note_apply_all', False):
+            return
+        if not had_rows:
+            notes_flowables.extend(_department_note_flowables(cat))
+            return
+        ncols = 2 if _last_qual else 4 + _last_nprev + _last_rep
+        cells = [Paragraph(_nl_to_br(note), footnote_style)] + \
+                [Paragraph('', cell_style)] * (ncols - 1)
+        _append_span_row(cells, _last_rep, _last_nprev, _last_qual)
+
     for item in _with_headers:
         if isinstance(item, _SectionMarker):
+            _flush_department_note()
             # Skip section if every item under it is PCR (they render standalone below)
             _idx = _with_headers.index(item)
             _upcoming = []
@@ -530,7 +638,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 for i in _upcoming if getattr(i, 'test', None)
             )
             if not _has_printable:
+                _active_category = item.category
+                _active_has_rows = False
                 continue
+
+            _active_category = item.category
+            _active_has_rows = False
 
             # Section title row — skip MOLECULAR (handled inside PCR blocks)
             _is_molecular_section = (item.name or '').strip().upper() == 'MOLECULAR'
@@ -558,6 +671,13 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             _needs_colhdr = True
             continue
 
+        # Uncategorized items have no section marker; flush the previous
+        # category's department note before they begin so it stays inside
+        # that department's block.
+        _it_cat_obj = getattr(getattr(item, 'test', None), 'category_ref', None)
+        if _it_cat_obj is None and _active_category is not None:
+            _flush_department_note()
+
         # Every top-level item (panel or standalone) prints its own gray
         # column-header row beneath its banner — batch reports contain
         # several items per section, each needing its own header.
@@ -574,15 +694,22 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             _panel_fmt = (getattr(item.test, 'result_format', '') or '').lower()
             if _panel_fmt in ('culture', 'culture_sensitivity'):
                 _collect_culture(notes_flowables, item, order)
+                notes_flowables.extend(_footnote_flowables(item.test))
                 _last_test_id = item.test.id
                 continue
             if _panel_fmt in ('pcr', 'pcr_quant', 'molecular'):
                 _collect_pcr_details(notes_flowables, item, order)
+                notes_flowables.extend(_footnote_flowables(item.test))
                 _last_test_id = item.test.id
                 continue
 
             rep_panel = 1 if _item_has_rep(item) else 0
             nprev_p, dates_p = _prev_info_for(item)
+            _panel_qual = _is_qualitative_panel(item, order)
+            _last_qual = _panel_qual
+            _last_rep = rep_panel
+            _last_nprev = nprev_p
+            _active_has_rows = True
 
             # Insert a gap row before this panel begins (unless it's the very first item)
             if _last_test_id is not None and _last_test_id != item.test.id:
@@ -593,9 +720,6 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 row_idx += 1
             _last_test_id = item.test.id
 
-
-            _panel_qual = _is_qualitative_panel(item, order)
-
             # Department heading row — first row of this section's first chunk
             if _need_sec_head:
                 _hn = 2 if _panel_qual else (4 + nprev_p + rep_panel)
@@ -603,6 +727,8 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             [Paragraph('', cell_style)] * (_hn - 1))
                 _data_rep.append((rep_panel, nprev_p))
                 _section_header_rows.append(row_idx)
+                if _panel_qual:
+                    _qual_rows.add(row_idx)
                 row_idx += 1
                 _last_sec_head = _item_sec
 
@@ -669,6 +795,8 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 fontName='Helvetica-Bold', textColor=colors.HexColor('#212529'),
             )
 
+            _param_pos = 0
+
             for _sec in _ordered_sections:
                 # Emit section header row (spans all columns)
                 if _sec:
@@ -694,14 +822,16 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             critical_rows.append(row_idx)
 
                     child_is_pcr = (child.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
+                    _param_pos += 1
+                    _name_cell = Paragraph(child.test.name, panel_test_style)
                     if _panel_qual:
                         row = [
-                            Paragraph(child.test.name, panel_test_style),
+                            _name_cell,
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
                         ]
                     else:
                         row = [
-                            Paragraph(child.test.name, panel_test_style),
+                            _name_cell,
                             Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.result_value),
                             Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_ctr),
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
@@ -712,9 +842,27 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             row.append(Paragraph(str(_repeat_map.get(child.id) or '-'), cell_ctr))
                     data.append(row)
                     _data_rep.append((rep_panel, nprev_p))
+                    _name_row = row_idx
                     if _panel_qual:
                         _qual_rows.add(row_idx)
                     row_idx += 1
+                    _block_rows = [_name_row]
+                    _fc = _param_footnote_cells(
+                        child.test,
+                        2 if _panel_qual else 4 + nprev_p + rep_panel,
+                    )
+                    if _fc:
+                        _block_rows.append(row_idx)
+                        _append_span_row(_fc, rep_panel, nprev_p, _panel_qual)
+                    if flag == 'abnormal':
+                        _pbg = '#f5b7b1' if _crit else '#fee2e2'
+                    else:
+                        _pbg = '#e8edf3' if (_param_pos % 2 == 0) else '#ffffff'
+                    for _br in _block_rows:
+                        _param_bg[_br] = _pbg
+                    if len(_block_rows) > 1:
+                        _param_join.add(_name_row)
+                    _param_border.add(_block_rows[-1])
                     _collect_note(notes_flowables, child.test, order)
                     _child_fmt = (child.test.result_format or '').lower() if child.test else ''
                     if _child_fmt in ('pcr', 'pcr_quant', 'molecular'):
@@ -735,6 +883,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _data_rep.append((rep_panel, nprev_p))
                     _qual_span_rows.add(row_idx)
                 row_idx += 1
+            _fc = _footnote_cells(
+                item.test,
+                2 if _panel_qual else 4 + nprev_p + rep_panel,
+            )
+            if _fc:
+                _append_span_row(_fc, rep_panel, nprev_p, _panel_qual)
         else:
             flag, _crit = _efo(item.test, item.result_value, order)
             if flag == 'abnormal':
@@ -748,13 +902,20 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
             if is_culture:
                 _collect_culture(notes_flowables, item, order)
+                notes_flowables.extend(_footnote_flowables(item.test))
             elif is_pcr:
                 _collect_pcr_details(notes_flowables, item, order)
+                notes_flowables.extend(_footnote_flowables(item.test))
             elif is_histopath:
                 _collect_histopath(notes_flowables, item, order, content_width)
+                notes_flowables.extend(_footnote_flowables(item.test))
             else:
                 rep_item = 1 if _item_has_rep(item) else 0
                 nprev_i, dates_i = _prev_info_for(item)
+                _last_qual = False
+                _last_rep = rep_item
+                _last_nprev = nprev_i
+                _active_has_rows = True
                 # Spacing row between different tests
                 if _last_test_id is not None and _last_test_id != item.test.id:
                     _sep = [Paragraph('', cell_style)] * (4 + nprev_i + rep_item)
@@ -833,7 +994,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _data_rep.append((rep_item, nprev_i))
                     _qual_span_rows.add(row_idx)
                     row_idx += 1
+                _fc = _footnote_cells(item.test, 4 + nprev_i + rep_item)
+                if _fc:
+                    _append_span_row(_fc, rep_item, nprev_i)
                 _collect_note(notes_flowables, item.test, order)
+
+    _flush_department_note()
 
     # Column widths — scale to fill the available content width.
     # Fallback to A4 content width (170mm) if not supplied.
@@ -925,6 +1091,14 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#dbeafe')))
                         zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#adb5bd')))
                         zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
+                for _r in _param_border:
+                    if start_idx <= _r < sep_idx:
+                        _lr = _r - start_idx
+                        zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#e2e8f0')))
+                for _r in _param_join:
+                    if start_idx <= _r < sep_idx:
+                        _lr = _r - start_idx
+                        zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0, colors.white))
                 _res_col = 1 if _chunk_is_qual else 3
                 for _r in abnormal_rows:
                     if start_idx <= _r < sep_idx:
@@ -936,6 +1110,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         _lr = _r - start_idx
                         zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#f5b7b1')))
                         zebra_cmds.append(('TEXTCOLOR', (_res_col, _lr), (_res_col, _lr), colors.HexColor('#7f1d1d')))
+                # Parameter-block shading last so zebra/alert tints win on
+                # both the result row and its footnote sub-row.
+                for _r, _bgc in _param_bg.items():
+                    if start_idx <= _r < sep_idx:
+                        _lr = _r - start_idx
+                        zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor(_bgc)))
                 t.setStyle(TableStyle(zebra_cmds))
                 # A chunk opening with a department heading always starts
                 # on a fresh page — the canvas-drawn continuation header
@@ -997,6 +1177,14 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#dbeafe')))
                     zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#adb5bd')))
                     zebra_cmds.append(('TOPPADDING', (0, _lr), (-1, _lr), 1))
+            for _r in _param_border:
+                if start_idx <= _r < len(data):
+                    _lr = _r - start_idx
+                    zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0.8, colors.HexColor('#e2e8f0')))
+            for _r in _param_join:
+                if start_idx <= _r < len(data):
+                    _lr = _r - start_idx
+                    zebra_cmds.append(('LINEBELOW', (0, _lr), (-1, _lr), 0, colors.white))
             _res_col = 1 if _chunk_is_qual else 3
             for _r in abnormal_rows:
                 if start_idx <= _r:
@@ -1008,6 +1196,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _lr = _r - start_idx
                     zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor('#f5b7b1')))
                     zebra_cmds.append(('TEXTCOLOR', (_res_col, _lr), (_res_col, _lr), colors.HexColor('#7f1d1d')))
+            # Parameter-block shading last so zebra/alert tints win on
+            # both the result row and its footnote sub-row.
+            for _r, _bgc in _param_bg.items():
+                if start_idx <= _r < len(data):
+                    _lr = _r - start_idx
+                    zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor(_bgc)))
             t.setStyle(TableStyle(zebra_cmds))
             if start_idx in _section_header_rows and blocks:
                 blocks.append(PageBreak())
@@ -1084,6 +1278,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.HexColor('#adb5bd')))
         style.append(('TOPPADDING', (0, _r), (-1, _r), 1))
 
+    # Panel parameter block dividers (borders applied below, shading last)
+    for _r in _param_border:
+        style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.HexColor('#e2e8f0')))
+    for _r in _param_join:
+        style.append(('LINEBELOW', (0, _r), (-1, _r), 0, colors.white))
+
     # Abnormal rows (light pink) — RESULT column is index 3 in the
     # quantitative layout (TEST, REF RANGE, UNIT, RESULT) and index 1 in
     # the 2-column qualitative layout (TEST, RESULT).
@@ -1096,6 +1296,11 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     for r in critical_rows:
         style.append(('BACKGROUND', (0, r), (-1, r), colors.HexColor('#f5b7b1')))
         style.append(('TEXTCOLOR', (_res_col, r), (_res_col, r), colors.HexColor('#7f1d1d')))
+
+    # Parameter-block shading last so zebra/alert tints win on both the
+    # result row and its footnote sub-row.
+    for _r, _bgc in _param_bg.items():
+        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor(_bgc)))
 
     for r in notes_row_indices:
         style.append(('LINEABOVE', (0, r), (-1, r), 0, colors.white))

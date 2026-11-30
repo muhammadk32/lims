@@ -46,10 +46,11 @@ def update_test_format(test, new_format):
 # ============================================================
 # Categories
 # ============================================================
-def create_category(name, description):
+def create_category(name, description, report_note=None, report_note_apply_all=False):
     """Create a category. Returns (ok, error, category)."""
     name = (name or '').strip()
     description = (description or '').strip()
+    report_note = (report_note or '').strip() or None
 
     if not name:
         return False, 'Name is required', None
@@ -62,16 +63,22 @@ def create_category(name, description):
     if existing:
         return False, f'Category "{name}" already exists', None
 
-    cat = TestCategory(name=name, description=description or None)
+    cat = TestCategory(
+        name=name,
+        description=description or None,
+        report_note=report_note,
+        report_note_apply_all=bool(report_note_apply_all),
+    )
     db.session.add(cat)
     db.session.commit()
     return True, None, cat
 
 
-def update_category(cat, name, description):
+def update_category(cat, name, description, report_note=None, report_note_apply_all=False):
     """Update a category. Returns (ok, error)."""
     name = (name or '').strip()
     description = (description or '').strip()
+    report_note = (report_note or '').strip() or None
 
     if not name:
         return False, 'Name is required'
@@ -85,6 +92,8 @@ def update_category(cat, name, description):
 
     cat.name = name
     cat.description = description or None
+    cat.report_note = report_note
+    cat.report_note_apply_all = bool(report_note_apply_all)
     db.session.commit()
     return True, None
 
@@ -153,6 +162,9 @@ def create_panel(form):
         category_id=int(cat_id) if cat_id else None,
         price=price_val,
         description=description or None,
+        default_remarks=(form.get('default_remarks') or '').strip() or None,
+        methodology_note=(form.get('methodology_note') or '').strip() or None,
+        interpretation_note=(form.get('interpretation_note') or '').strip() or None,
         is_panel=True,
         is_active=True,
         result_format='panel',
@@ -186,6 +198,9 @@ def update_panel(panel, form):
     panel.category_id = int(cat_id) if cat_id else None
     panel.price = price_val
     panel.description = description or None
+    panel.default_remarks = (form.get('default_remarks') or '').strip() or None
+    panel.methodology_note = (form.get('methodology_note') or '').strip() or None
+    panel.interpretation_note = (form.get('interpretation_note') or '').strip() or None
     panel.is_active = bool(form.get('is_active', True))
 
     PanelParameter.query.filter_by(panel_id=panel.id).delete()

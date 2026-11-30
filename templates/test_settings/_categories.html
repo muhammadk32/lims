@@ -18,6 +18,7 @@
       <th class="center" style="width: 50px;">#</th>
       <th style="width: 280px;">Name</th>
       <th>Description</th>
+      <th style="width: 170px;">Report Note</th>
       <th class="center" style="width: 100px;">Tests</th>
       <th class="center" style="width: 110px;">Actions</th>
     </tr>
@@ -26,10 +27,17 @@
     {% for c in categories %}
     <tr data-cat-id="{{ c.id }}"
         data-cat-name="{{ c.name|e }}"
-        data-cat-description="{{ (c.description or '')|e }}">
+        data-cat-description="{{ (c.description or '')|e }}"
+        data-cat-report-note="{{ (c.report_note or '')|e }}"
+        data-cat-report-note-apply-all="{{ '1' if c.report_note_apply_all else '0' }}">
       <td class="center muted">{{ loop.index }}</td>
       <td class="name"><i class="bi bi-circle-fill" style="color:#198754; font-size:0.5rem;"></i> {{ c.name }}</td>
       <td class="muted">{{ c.description or '—' }}</td>
+      <td style="font-size: 0.82rem; color: var(--color-text-muted);">
+        {% if c.report_note %}
+          {{ c.report_note | truncate(80) }}{% if c.report_note_apply_all %} · applies to all{% endif %}
+        {% else %}—{% endif %}
+      </td>
       <td class="center">
         {% set count = test_counts.get(c.id, 0) %}
         <span class="ts-badge {% if count %}ts-badge-cyan{% else %}ts-badge-grey{% endif %}">
@@ -39,7 +47,10 @@
       <td class="center">
         <div class="ts-actions">
           <button class="ts-icon-btn btn-edit-cat" data-id="{{ c.id }}"
-                  data-name="{{ c.name|e }}" data-desc="{{ (c.description or '')|e }}" title="Edit">
+                  data-name="{{ c.name|e }}" data-desc="{{ (c.description or '')|e }}"
+                  data-report-note="{{ (c.report_note or '')|e }}"
+                  data-report-note-apply-all="{{ '1' if c.report_note_apply_all else '0' }}"
+                  title="Edit">
             <i class="bi bi-pencil"></i>
           </button>
           <button class="ts-icon-btn ts-icon-btn-danger btn-delete-cat"
@@ -78,6 +89,14 @@
           <div class="mb-2">
             <label class="form-label small">Description</label>
             <textarea id="catDescription" name="description" class="form-control" rows="2"></textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Department Report Note</label>
+            <textarea id="catReportNote" name="report_note" class="form-control" rows="3" placeholder="e.g. NOTE: Tests are performed on the FDA approved Sysmex KX-21 hematology analyzer."></textarea>
+            <div class="form-check mt-1">
+              <input class="form-check-input" type="checkbox" id="catReportNoteApplyAll" name="report_note_apply_all" value="1">
+              <label class="form-check-label small" for="catReportNoteApplyAll">Apply note to all tests in this category</label>
+            </div>
           </div>
         </div>
         <div class="modal-footer">

@@ -92,6 +92,30 @@
         </div>
       </div>
 
+      {# ============ Report Footnotes ============ #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-body fw-semibold">
+          <i class="bi bi-sticky"></i> Report Footnotes
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Default Remarks / Clinical Note</label>
+            <textarea name="default_remarks" class="form-control" rows="2"
+                      placeholder="e.g. Please correlate clinically.">{{ panel.default_remarks if panel else '' }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Methodology / Instrument Note</label>
+            <textarea name="methodology_note" class="form-control" rows="2"
+                      placeholder="e.g. Methodology: Test were conducted Using E-CLIA Technology.">{{ panel.methodology_note if panel else '' }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Interpretation / Reference Guide</label>
+            <textarea name="interpretation_note" class="form-control" rows="4"
+                      placeholder="Multi-line reference text shown on reports.">{{ panel.interpretation_note if panel else '' }}</textarea>
+          </div>
+        </div>
+      </div>
+
       {# ============ Parameter Selector ============ #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-body d-flex justify-content-between align-items-center">

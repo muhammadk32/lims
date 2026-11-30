@@ -452,6 +452,10 @@ def _pcr_section(item, order, content_width=None):
                                   textColor=colors.black)
     body_style = ParagraphStyle('PcrBody', parent=styles['Normal'],
                                 fontSize=10, leading=13)
+    footnote_style = ParagraphStyle('PcrFootnote', parent=styles['Normal'],
+                                    fontSize=8.5, leading=11,
+                                    textColor=colors.HexColor('#495057'),
+                                    leftIndent=12, spaceBefore=1)
 
     from modules.results.models import Result
     r = Result.query.filter_by(order_item_id=item.id).first()
@@ -559,10 +563,42 @@ def _pcr_section(item, order, content_width=None):
         flow.extend(fl)
         flow.append(Spacer(1, 3 * mm))
 
+    def _plain_section(title, html):
+        flow.append(Spacer(1, 4 * mm))
+        flow.append(HRFlowable(width='100%', thickness=0.8,
+                               color=primary,
+                               spaceBefore=1, spaceAfter=2))
+        flow.append(Paragraph(f'<u><b>{title}:</b></u>', section_head))
+        flow.append(Spacer(1, 1.5 * mm))
+        flow.append(Paragraph(html, footnote_style))
+        flow.append(Spacer(1, 3 * mm))
+
     _section('Interpretation', interpretation)
     _section('Methodologies', methodology)
     _section('Suggestions', suggestion)
     _section('Comments', comments)
+
+    test = getattr(item, 'test', None)
+
+    def _fn_html(text):
+        return (_html_escape(str(text or ''), quote=False)
+                .replace('\r\n', '\n').replace('\r', '\n')
+                .replace('\n', '<br/>'))
+
+    footnote_parts = []
+    if getattr(test, 'default_remarks', None):
+        footnote_parts.append('<b>Default Remarks:</b><br/>' + _fn_html(test.default_remarks))
+    if getattr(test, 'methodology_note', None):
+        footnote_parts.append('<b>Methodology:</b><br/>' + _fn_html(test.methodology_note))
+    if getattr(test, 'interpretation_note', None):
+        footnote_parts.append('<b>Interpretation:</b><br/>' + _fn_html(test.interpretation_note))
+    if footnote_parts:
+        _plain_section('Report Footnotes', '<br/><br/>'.join(footnote_parts))
+
+    cat = getattr(test, 'category_ref', None)
+    cat_note = (getattr(cat, 'report_note', '') or '').strip() if cat else ''
+    if cat_note and getattr(cat, 'report_note_apply_all', False):
+        _plain_section('Department Note', _fn_html(cat_note))
 
     empty = Table([['']], colWidths=[1])
     empty.setStyle(TableStyle([

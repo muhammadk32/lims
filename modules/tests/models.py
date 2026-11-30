@@ -36,6 +36,8 @@ class TestCategory(BaseModel):
 
     name = db.Column(db.String(80), unique=True, nullable=False)
     description = db.Column(db.String(255), nullable=True)
+    report_note = db.Column(db.Text, nullable=True)
+    report_note_apply_all = db.Column(db.Boolean, nullable=False, default=False)
 
     tests = db.relationship('Test', backref='category_ref', lazy=True)
 
@@ -71,6 +73,11 @@ class Test(BaseModel):
     normal_range = db.Column(db.String(120), nullable=True)
     unit = db.Column(db.String(30), nullable=True)
     description = db.Column(db.Text, nullable=True)
+
+    # Structured report footnotes rendered under this test on lab reports.
+    default_remarks = db.Column(db.Text, nullable=True)
+    methodology_note = db.Column(db.Text, nullable=True)
+    interpretation_note = db.Column(db.Text, nullable=True)
 
     turnaround_hours = db.Column(db.Integer, default=24)
     sample_type = db.Column(db.String(120), nullable=True)  # e.g. EDTA whole blood
