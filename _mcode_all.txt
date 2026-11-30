@@ -1,0 +1,1418 @@
+﻿
+===== pdf_generator (LEGACY, used by view_pdf)  ::  modules\reports\pdf_generator.py =====
+   1: """Backwards-compat shim.
+   2: 
+   3: Real code lives in modules/reports/pdf/*. This file re-exports the
+   4: public API and the legacy module-level LAB_* constants so that
+   5: existing imports keep working unchanged.
+   6: """
+   7: from .pdf.base import TIMEZONE_NAME, _now, _fmt_dt, _fmt_dt_pretty  # noqa: F401
+   8: from .pdf.branding import (  # noqa: F401
+   9:     _DEFAULT_LAB, _logo_abs_path, _lab_dict_from_settings, _get_lab, _hex,
+  10:     LAB_NAME, LAB_TAGLINE, LAB_ADDRESS, LAB_PHONE, LAB_EMAIL, LAB_WEBSITE,
+  11: )
+  12: from .pdf.header import _header_table, _logo_flowable  # noqa: F401
+  13: from .pdf.patient_box import _patient_info_table  # noqa: F401
+  14: from .pdf.results_table import _results_table, _flag_result  # noqa: F401
+  15: from .pdf.footer import (  # noqa: F401
+  16:     BOTTOM_PANEL_HEIGHT, _draw_page_bottom, _footer_flowables,
+  17:     _get_active_signatures,
+  18: )
+  19: from .pdf.generator import generate_report_pdf  # noqa: F401
+
+===== core lab_branding (shared source)  ::  core\lab_branding.py =====
+   1: """Shared lab-branding lookup — DB-driven with safe fallbacks.
+   2: 
+   3: Used by:
+   4:   - modules/reports/pdf/*       (lab report PDFs)
+   5:   - modules/billing/invoice_generator.py  (invoice PDFs)
+   6: 
+   7: Always calls LabSettings.get() fresh, so branding changes appear on the
+   8: next generated PDF without requiring an app restart.
+   9: """
+  10: import os
+  11: 
+  12: from reportlab.lib import colors
+  13: 
+  14: 
+  15: _DEFAULT_LAB = {
+  16:     'name': 'Laboratory Management System',
+  17:     'tagline': '',
+  18:     'address': '',
+  19:     'phone': '',
+  20:     'email': '',
+  21:     'website': '',
+  22:     'license_no': '',
+  23:     'logo_filename': None,
+  24:     'logo_path': None,
+  25:     'primary_color': '#0d6efd',
+  26:     'footer_note': '',
+  27:     'currency_symbol': 'Rs',
+  28:     'header_style': 'centered',
+  29:     'header_logo_size': 'medium',
+  30:     'header_show_divider': True,
+  31:     'header_divider_color': None,
+  32:     'header_show_contact': True,
+  33: }
+  34: 
+  35: 
+  36: def _logo_abs_path(filename):
+  37:     """Absolute filesystem path to the logo, or None."""
+  38:     if not filename:
+  39:         return None
+  40:     try:
+  41:         from flask import current_app
+  42:         path = os.path.join(
+  43:             current_app.root_path, 'static', 'uploads', 'branding', filename
+  44:         )
+  45:         return path if os.path.exists(path) else None
+  46:     except Exception:
+  47:         return None
+  48: 
+  49: 
+  50: def _lab_dict_from_settings(s):
+  51:     """Build the lab dict from a LabSettings row."""
+  52:     return {
+  53:         'name': s.lab_name or _DEFAULT_LAB['name'],
+  54:         'tagline': s.tagline or '',
+  55:         'address': s.address or '',
+  56:         'phone': s.phone or '',
+  57:         'email': s.email or '',
+  58:         'website': s.website or '',
+  59:         'license_no': s.license_no or '',
+  60:         'logo_filename': s.logo_filename,
+  61:         'logo_path': _logo_abs_path(s.logo_filename),
+  62:         'primary_color': s.primary_color or '#0d6efd',
+  63:         'footer_note': s.footer_note or '',
+  64:         'currency_symbol': getattr(s, 'currency_symbol', None) or 'Rs',
+  65:         'header_style':  getattr(s, 'header_style', None) or 'centered',
+  66:         'header_logo_size':    getattr(s, 'header_logo_size',    None) or 'medium',
+  67:         'header_show_divider': bool(getattr(s, 'header_show_divider', True)),
+  68:         'header_divider_color':getattr(s, 'header_divider_color',None),
+  69:         'header_show_contact': bool(getattr(s, 'header_show_contact', True)),
+  70:     }
+  71: 
+  72: 
+  73: def _get_lab():
+  74:     """Return current lab branding from DB (or defaults on failure)."""
+  75:     try:
+  76:         from flask import has_app_context
+  77:         from core.models import LabSettings
+  78: 
+  79:         if has_app_context():
+  80:             s = LabSettings.get()
+  81:             if s:
+  82:                 return _lab_dict_from_settings(s)
+  83: 
+  84:         try:
+  85:             from app import app as _app
+  86:             with _app.app_context():
+  87:                 s = LabSettings.get()
+  88:                 if s:
+  89:                     return _lab_dict_from_settings(s)
+  90:         except Exception:
+  91:             pass
+  92:     except Exception as e:
+  93:         print(f'[lab_branding] _get_lab failed: {e}')
+  94: 
+  95:     return dict(_DEFAULT_LAB)
+  96: 
+  97: 
+  98: def _hex(color_str, fallback='#0d6efd'):
+  99:     """Safely convert hex string to reportlab color."""
+ 100:     try:
+ 101:         return colors.HexColor(color_str or fallback)
+ 102:     except Exception:
+ 103:         return colors.HexColor(fallback)
+ 104: 
+ 105: 
+ 106: # ----- Backwards-compat module constants -----
+ 107: _initial = _get_lab()
+ 108: LAB_NAME = _initial['name']
+ 109: LAB_TAGLINE = _initial['tagline']
+ 110: LAB_ADDRESS = _initial['address']
+ 111: LAB_PHONE = _initial['phone']
+ 112: LAB_EMAIL = _initial['email']
+ 113: LAB_WEBSITE = _initial['website']
+ 114: LAB_TAX_ID = _initial['license_no']
+
+===== pdf header (full)  ::  modules\reports\pdf\header.py =====
+   1: """Report header — lab name, logo, contact info."""
+   2: from reportlab.lib import colors
+   3: from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+   4: from reportlab.lib.units import mm
+   5: from reportlab.platypus import Paragraph, Spacer, Table, TableStyle, Image
+   6: 
+   7: from .branding import _get_lab, _hex
+   8: 
+   9: 
+  10: def _logo_flowable(lab, max_height_mm=22, max_width_mm=60):
+  11:     """Return an Image flowable for the logo, or None."""
+  12:     if not lab.get('logo_path'):
+  13:         return None
+  14:     try:
+  15:         img = Image(lab['logo_path'])
+  16:         iw, ih = img.imageWidth, img.imageHeight
+  17:         if not iw or not ih:
+  18:             return None
+  19:         max_h = max_height_mm * mm
+  20:         max_w = max_width_mm * mm
+  21:         scale = min(max_w / iw, max_h / ih, 1.0)
+  22:         img.drawWidth = iw * scale
+  23:         img.drawHeight = ih * scale
+  24:         img.hAlign = 'CENTER'
+  25:         return img
+  26:     except Exception:
+  27:         return None
+  28: 
+  29: 
+  30: def _header_table():
+  31:     """Return header flowable, layout driven by lab['header_style']."""
+  32:     lab = _get_lab()
+  33:     styles = getSampleStyleSheet()
+  34:     primary = _hex(lab['primary_color'])
+  35:     style_key = (lab.get('header_style') or 'centered').lower()
+  36:     if style_key == 'left':
+  37:         return _header_left(lab, styles, primary)
+  38:     if style_key == 'split':
+  39:         return _header_split(lab, styles, primary)
+  40:     if style_key == 'banner':
+  41:         return _header_banner(lab, styles, primary)
+  42:     return _header_centered(lab, styles, primary)
+  43: 
+  44: 
+  45: 
+  46: def _contact_line(lab):
+  47:     parts = [p for p in [lab['address'], lab['phone'], lab['email'], lab['website']] if p]
+  48:     return ' ? '.join(parts) if parts else ''
+  49: 
+  50: 
+  51: 
+  52: def _header_banner(lab, styles, primary):
+  53:     """Logo only, full width. Use when the logo image already contains
+  54:     the lab name and tagline (like a banner)."""
+  55:     rows = []
+  56:     logo = _logo_flowable(lab, max_height_mm=30, max_width_mm=170)
+  57:     if logo is None:
+  58:         # fall back to centered if no logo
+  59:         return _header_centered(lab, styles, primary)
+  60:     logo.hAlign = 'CENTER'
+  61:     # widen the drawn image to fill the page if possible
+  62:     iw, ih = logo.imageWidth, logo.imageHeight
+  63:     if iw and ih:
+  64:         target_w = 170 * mm
+  65:         scale = min(target_w / iw, (30 * mm) / ih)
+  66:         logo.drawWidth = iw * scale
+  67:         logo.drawHeight = ih * scale
+  68:     rows.append([logo])
+  69:     t = Table(rows, colWidths=[170 * mm])
+  70:     t.setStyle(TableStyle([
+  71:         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+  72:         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+  73:         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+  74:         ('TOPPADDING', (0, 0), (-1, -1), 0),
+  75:         ('LEFTPADDING', (0, 0), (-1, -1), 0),
+  76:         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+  77:     ]))
+  78:     return t
+  79: 
+  80: 
+  81: def _header_centered(lab, styles, primary):
+  82:     """Current default ? logo top, name + tagline + contact below, all centered."""
+  83:     name_style = ParagraphStyle('LabName', parent=styles['Heading1'],
+  84:                                 fontSize=18, textColor=primary, alignment=1, spaceAfter=2)
+  85:     tag_style  = ParagraphStyle('Tagline', parent=styles['Normal'],
+  86:                                 fontSize=9, textColor=colors.HexColor('#6c757d'),
+  87:                                 alignment=1, spaceAfter=4)
+  88:     contact_style = ParagraphStyle('Contact', parent=styles['Normal'],
+  89:                                    fontSize=8, alignment=1,
+  90:                                    textColor=colors.HexColor('#495057'))
+  91:     license_style = ParagraphStyle('License', parent=styles['Normal'],
+  92:                                    fontSize=7.5, alignment=1,
+  93:                                    textColor=colors.HexColor('#6c757d'))
+  94:     rows = []
+  95:     logo = _logo_flowable(lab, max_height_mm=22, max_width_mm=60)
+  96:     if logo is not None:
+  97:         rows.append([logo])
+  98:         rows.append([Spacer(1, 3 * mm)])
+  99:     rows.append([Paragraph(lab['name'], name_style)])
+ 100:     if lab['tagline']:
+ 101:         rows.append([Paragraph(lab['tagline'], tag_style)])
+ 102:     if lab.get('header_show_contact', True):
+ 103:         cl = _contact_line(lab)
+ 104:         if cl:
+ 105:             rows.append([Paragraph(cl, contact_style)])
+ 106:         if lab['license_no']:
+ 107:             rows.append([Paragraph(f"License #: {lab['license_no']}", license_style)])
+ 108:     t = Table(rows, colWidths=[170 * mm])
+ 109:     t.setStyle(TableStyle([
+ 110:         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+ 111:         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+ 112:         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+ 113:         ('TOPPADDING', (0, 0), (-1, -1), 0),
+ 114:         ('LEFTPADDING', (0, 0), (-1, -1), 0),
+ 115:         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+ 116:     ]))
+ 117:     return t
+ 118: 
+ 119: 
+ 120: def _header_left(lab, styles, primary):
+ 121:     """Logo top-left, name + tagline + contact stacked left-aligned."""
+ 122:     name_style = ParagraphStyle('LabName', parent=styles['Heading1'],
+ 123:                                 fontSize=18, textColor=primary, alignment=0, spaceAfter=2)
+ 124:     tag_style  = ParagraphStyle('Tagline', parent=styles['Normal'],
+ 125:                                 fontSize=9, textColor=colors.HexColor('#6c757d'),
+ 126:                                 alignment=0, spaceAfter=4)
+ 127:     contact_style = ParagraphStyle('Contact', parent=styles['Normal'],
+ 128:                                    fontSize=8, alignment=0,
+ 129:                                    textColor=colors.HexColor('#495057'))
+ 130:     rows = []
+ 131:     logo = _logo_flowable(lab, max_height_mm=22, max_width_mm=60)
+ 132:     if logo is not None:
+ 133:         logo.hAlign = 'LEFT'
+ 134:         rows.append([logo])
+ 135:         rows.append([Spacer(1, 2 * mm)])
+ 136:     rows.append([Paragraph(lab['name'], name_style)])
+ 137:     if lab['tagline']:
+ 138:         rows.append([Paragraph(lab['tagline'], tag_style)])
+ 139:     if lab.get('header_show_contact', True):
+ 140:         cl = _contact_line(lab)
+ 141:         if cl:
+ 142:             rows.append([Paragraph(cl, contact_style)])
+ 143:         if lab['license_no']:
+ 144:             rows.append([Paragraph(f"License #: {lab['license_no']}", contact_style)])
+ 145:     t = Table(rows, colWidths=[170 * mm])
+ 146:     t.setStyle(TableStyle([
+ 147:         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+ 148:         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+ 149:         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+ 150:         ('TOPPADDING', (0, 0), (-1, -1), 0),
+ 151:         ('LEFTPADDING', (0, 0), (-1, -1), 0),
+ 152:         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+ 153:     ]))
+ 154:     return t
+ 155: 
+ 156: 
+ 157: def _header_split(lab, styles, primary):
+ 158:     """Two-column header ? logo left, name + contact right."""
+ 159:     name_style = ParagraphStyle('LabName', parent=styles['Heading1'],
+ 160:                                 fontSize=16, textColor=primary, alignment=2, spaceAfter=2)
+ 161:     tag_style  = ParagraphStyle('Tagline', parent=styles['Normal'],
+ 162:                                 fontSize=9, textColor=colors.HexColor('#6c757d'),
+ 163:                                 alignment=2, spaceAfter=3)
+ 164:     contact_style = ParagraphStyle('Contact', parent=styles['Normal'],
+ 165:                                    fontSize=8, alignment=2,
+ 166:                                    textColor=colors.HexColor('#495057'))
+ 167: 
+ 168:     right_rows = [[Paragraph(lab['name'], name_style)]]
+ 169:     if lab['tagline']:
+ 170:         right_rows.append([Paragraph(lab['tagline'], tag_style)])
+ 171:     if lab.get('header_show_contact', True):
+ 172:         cl = _contact_line(lab)
+ 173:         if cl:
+ 174:             right_rows.append([Paragraph(cl, contact_style)])
+ 175:         if lab['license_no']:
+ 176:             right_rows.append([Paragraph(f"License #: {lab['license_no']}", contact_style)])
+ 177: 
+ 178:     right = Table(right_rows, colWidths=[100 * mm])
+ 179:     right.setStyle(TableStyle([
+ 180:         ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
+ 181:         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+ 182:         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+ 183:         ('TOPPADDING', (0, 0), (-1, -1), 0),
+ 184:     ]))
+ 185: 
+ 186:     logo = _logo_flowable(lab, max_height_mm=22, max_width_mm=55)
+ 187:     if logo is not None:
+ 188:         logo.hAlign = 'LEFT'
+ 189:         left_cell = logo
+ 190:     else:
+ 191:         left_cell = Paragraph('', styles['Normal'])
+ 192: 
+ 193:     t = Table([[left_cell, right]], colWidths=[65 * mm, 105 * mm])
+ 194:     t.setStyle(TableStyle([
+ 195:         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+ 196:         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+ 197:         ('TOPPADDING', (0, 0), (-1, -1), 0),
+ 198:         ('LEFTPADDING', (0, 0), (-1, -1), 0),
+ 199:         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+ 200:     ]))
+ 201:     return t
+ 202: 
+ 203: 
+ 204: # ============================================================
+ 205: # Canvas-drawable header — for onLaterPages repeat
+ 206: # ============================================================
+ 207: def draw_letterhead_on_canvas(canvas, doc):
+ 208:     """Draw the letterhead (logo + lab name + contact + divider) at the
+ 209:     top of the current page. Called from doc.build's onLaterPages."""
+ 210:     from reportlab.lib.units import mm
+ 211:     from reportlab.lib import colors
+ 212:     from .branding import _get_lab
+ 213: 
+ 214:     lab = _get_lab()
+ 215:     page_w, page_h = doc.pagesize
+ 216:     left = doc.leftMargin
+ 217:     right = doc.rightMargin
+ 218:     top = 15 * mm
+ 219: 
+ 220:     try:
+ 221:         primary = colors.HexColor(lab.get('primary_color') or '#0d6efd')
+ 222:     except Exception:
+ 223:         primary = colors.HexColor('#0d6efd')
+ 224: 
+ 225:     canvas.saveState()
+ 226: 
+ 227:     y = page_h - top
+ 228:     # Lab name (centered)
+ 229:     canvas.setFont('Helvetica-Bold', 16)
+ 230:     canvas.setFillColor(colors.HexColor('#b91c1c'))  # red-ish
+ 231:     canvas.drawCentredString(page_w / 2, y - 5 * mm, lab.get('name', 'LABORATORY'))
+ 232: 
+ 233:     # Tagline
+ 234:     canvas.setFont('Helvetica', 8)
+ 235:     canvas.setFillColor(colors.HexColor('#6c757d'))
+ 236:     if lab.get('tagline'):
+ 237:         canvas.drawCentredString(page_w / 2, y - 9 * mm, lab['tagline'])
+ 238: 
+ 239:     # Contact line
+ 240:     contact = ' · '.join(filter(None, [
+ 241:         lab.get('address', '').split('\n')[0] if lab.get('address') else '',
+ 242:         lab.get('phone', ''),
+ 243:         lab.get('email', ''),
+ 244:     ]))
+ 245:     if contact:
+ 246:         canvas.setFont('Helvetica', 7.5)
+ 247:         canvas.drawCentredString(page_w / 2, y - 13 * mm, contact)
+ 248: 
+ 249:     # Divider
+ 250:     canvas.setStrokeColor(primary)
+ 251:     canvas.setLineWidth(1.5)
+ 252:     canvas.line(left, y - 16 * mm, page_w - right, y - 16 * mm)
+ 253: 
+ 254:     canvas.restoreState()
+ 255: 
+ 256: 
+ 257: # ============================================================
+ 258: # Continuation-page header (thin strip) — drawn by onLaterPages
+ 259: # ============================================================
+ 260: def draw_continuation_header(canvas, doc, order=None):
+ 261:     """Full branded header + patient box on pages 2+, aligned to TOP_LATER."""
+ 262:     from reportlab.lib.units import mm
+ 263:     from reportlab.lib import colors
+ 264:     from .branding import _get_lab
+ 265: 
+ 266:     lab = _get_lab()
+ 267:     page_w, page_h = doc.pagesize
+ 268:     left = doc.leftMargin
+ 269:     right = doc.rightMargin
+ 270:     content_w = page_w - left - right
+ 271: 
+ 272:     try:
+ 273:         primary = colors.HexColor(lab.get('primary_color') or '#0d6efd')
+ 274:     except Exception:
+ 275:         primary = colors.HexColor('#0d6efd')
+ 276: 
+ 277:     # 48mm reserved frame-top on continuation pages
+ 278:     TOP_LATER_pt = 48 * mm
+ 279:     # Top of usable content area:
+ 280:     content_top = page_h - TOP_LATER_pt
+ 281:     # Cursor starts just above content_top; we build DOWNWARD visually upward.
+ 282:     cursor = page_h - 4 * mm   # small outer top padding
+ 283: 
+ 284:     canvas.saveState()
+ 285: 
+ 286:     # --- Header table ---
+ 287:     try:
+ 288:         hdr = _header_table()
+ 289:         hw, hh = hdr.wrap(content_w, page_h)
+ 290:         hdr.drawOn(canvas, left, cursor - hh)
+ 291:         cursor -= hh
+ 292:     except Exception as e:
+ 293:         print(f'[cont-header] header failed: {e}')
+ 294:         canvas.setFont('Helvetica-Bold', 10)
+ 295:         canvas.setFillColor(primary)
+ 296:         canvas.drawString(left, cursor - 8*mm, lab.get('name', 'LABORATORY'))
+ 297:         cursor -= 12 * mm
+ 298: 
+ 299:     cursor -= 1 * mm
+ 300: 
+ 301:     # --- Divider ---
+ 302:     canvas.setStrokeColor(primary)
+ 303:     canvas.setLineWidth(1.2)
+ 304:     canvas.line(left, cursor, page_w - right, cursor)
+ 305:     cursor -= 1 * mm
+ 306: 
+ 307:     # --- Patient box ---
+ 308:     if order is not None:
+ 309:         try:
+ 310:             pbox = _patient_info_table(order)
+ 311:             pw, ph = pbox.wrap(content_w, page_h)
+ 312:             pbox.drawOn(canvas, left, cursor - ph)
+ 313:             cursor -= ph
+ 314:         except Exception as e:
+ 315:             import traceback; traceback.print_exc(); print(f'[cont-header] patient box failed: {e}')
+ 316: 
+ 317:     canvas.restoreState()
+
+===== settings forms  ::  modules\settings\forms.py =====
+   1: from flask_wtf import FlaskForm
+   2: from flask_wtf.file import FileField, FileAllowed
+   3: from wtforms import StringField, SelectField, BooleanField, SubmitField
+   4: from wtforms.validators import DataRequired, Length, Optional, Email
+   5: 
+   6: 
+   7: class BrandingForm(FlaskForm):
+   8:     lab_name = StringField(
+   9:         'Laboratory Name',
+  10:         validators=[DataRequired(), Length(max=150)],
+  11:     )
+  12:     tagline = StringField(
+  13:         'Tagline (optional)',
+  14:         validators=[Optional(), Length(max=200)],
+  15:     )
+  16: 
+  17:     logo = FileField(
+  18:         'Logo',
+  19:         validators=[FileAllowed(['png', 'jpg', 'jpeg', 'svg', 'webp'],
+  20:                                 'Images only (png/jpg/svg/webp)')],
+  21:     )
+  22: 
+  23:     address = StringField('Address', validators=[Optional(), Length(max=255)])
+  24:     phone = StringField('Phone', validators=[Optional(), Length(max=50)])
+  25:     email = StringField('Email', validators=[Optional(), Email(), Length(max=120)])
+  26:     website = StringField('Website', validators=[Optional(), Length(max=150)])
+  27:     license_no = StringField('License No.', validators=[Optional(), Length(max=80)])
+  28: 
+  29:     footer_note = StringField(
+  30:         'Footer note (printed on reports)',
+  31:         validators=[Optional(), Length(max=255)],
+  32:     )
+  33: 
+  34:     primary_color = StringField(
+  35:         'Primary color (hex)',
+  36:         validators=[Optional(), Length(max=20)],
+  37:     )
+  38: 
+  39:     header_style = SelectField(
+  40:         'PDF Header Layout',
+  41:         choices=[
+  42:             ('centered', 'Centered ? logo top, text below (default)'),
+  43:             ('left',     'Left-aligned ? logo top-left, text stacked'),
+  44:             ('split',    'Split ? logo left, name + contact right'),
+  45:             ('banner',   'Banner only ? logo image, no text below'),
+  46:         ],
+  47:         default='centered',
+  48:     )
+  49: 
+  50:     header_logo_size = SelectField(
+  51:         'Header logo size',
+  52:         choices=[('small','Small'),('medium','Medium'),('large','Large')],
+  53:         default='medium',
+  54:     )
+  55:     header_show_divider = BooleanField('Show divider line under header', default=True)
+  56:     header_divider_color = StringField(
+  57:         'Divider color (hex ? leave blank to use primary color)',
+  58:         validators=[Optional(), Length(max=20)],
+  59:     )
+  60:     header_show_contact = BooleanField('Show contact info in header', default=True)
+  61: 
+  62:     submit = SubmitField('Save Branding')
+
+===== settings routes  ::  modules\settings\routes.py =====
+   1: import os
+   2: import uuid
+   3: 
+   4: from flask import (
+   5:     Blueprint, render_template, redirect, url_for, flash,
+   6:     current_app, request,
+   7: )
+   8: from flask_login import login_required, current_user
+   9: 
+  10: from extensions import db
+  11: from core.models import LabSettings
+  12: from modules.settings.forms import BrandingForm
+  13: 
+  14: settings_bp = Blueprint(
+  15:     'settings',
+  16:     __name__,
+  17:     template_folder='../../templates/settings',
+  18: )
+  19: 
+  20: ALLOWED_EXT = {'png', 'jpg', 'jpeg', 'svg', 'webp'}
+  21: 
+  22: 
+  23: def _admin_only():
+  24:     """Return True if current user may edit branding."""
+  25:     if not current_user.is_authenticated:
+  26:         return False
+  27:     # Your User.role is a plain string → has_role('admin') works
+  28:     return current_user.has_role('admin')
+  29: 
+  30: 
+  31: @settings_bp.route('/branding-legacy')
+  32: @login_required
+  33: def branding_redirect():
+  34:     from flask import redirect, url_for
+  35:     return redirect(url_for('settings.report_setup'), code=301)
+  36: 
+  37: 
+  38: @settings_bp.route('/branding', methods=['GET', 'POST'])
+  39: @login_required
+  40: def branding():
+  41:     if not _admin_only():
+  42:         flash('Only administrators can edit branding.', 'danger')
+  43:         return redirect(url_for('dashboard.index'))
+  44: 
+  45:     settings = LabSettings.get()
+  46:     form = BrandingForm(obj=settings)
+  47: 
+  48:     if form.validate_on_submit():
+  49:         # --- Basic fields ---
+  50:         settings.lab_name = (form.lab_name.data or '').strip()
+  51:         settings.tagline = form.tagline.data or ''
+  52:         settings.address = form.address.data or ''
+  53:         settings.phone = form.phone.data or ''
+  54:         settings.email = form.email.data or ''
+  55:         settings.website = form.website.data or ''
+  56:         settings.license_no = form.license_no.data or ''
+  57:         settings.footer_note = form.footer_note.data or ''
+  58:         settings.primary_color = (form.primary_color.data or '#0d6efd').strip()
+  59:         settings.header_style = (form.header_style.data or 'centered').strip()
+  60:         settings.header_logo_size    = (form.header_logo_size.data or 'medium').strip()
+  61:         settings.header_show_divider = bool(form.header_show_divider.data)
+  62:         settings.header_divider_color= (form.header_divider_color.data or '').strip() or None
+  63:         settings.header_show_contact = bool(form.header_show_contact.data)
+  64: 
+  65:         # --- Logo upload ---
+  66:         file = request.files.get('logo')
+  67:         if file and file.filename:
+  68:             ext = file.filename.rsplit('.', 1)[-1].lower()
+  69:             if ext not in ALLOWED_EXT:
+  70:                 flash('Unsupported file type. Use png/jpg/svg/webp.', 'danger')
+  71:                 return render_template('branding.html', form=form, settings=settings)
+  72: 
+  73:             # Delete old logo
+  74:             if settings.logo_filename:
+  75:                 old_path = os.path.join(
+  76:                     current_app.root_path, 'static', 'uploads', 'branding',
+  77:                     settings.logo_filename,
+  78:                 )
+  79:                 if os.path.exists(old_path):
+  80:                     try:
+  81:                         os.remove(old_path)
+  82:                     except OSError:
+  83:                         pass
+  84: 
+  85:             # Save new logo with unique name
+  86:             new_name = f'logo_{uuid.uuid4().hex[:12]}.{ext}'
+  87:             save_dir = os.path.join(
+  88:                 current_app.root_path, 'static', 'uploads', 'branding'
+  89:             )
+  90:             os.makedirs(save_dir, exist_ok=True)
+  91:             file.save(os.path.join(save_dir, new_name))
+  92:             settings.logo_filename = new_name
+  93: 
+  94:         db.session.commit()
+  95:         flash('Branding updated successfully.', 'success')
+  96:         return redirect(url_for('settings.branding'))
+  97: 
+  98:     return render_template('branding.html', form=form, settings=settings)
+  99: 
+ 100: 
+ 101: @settings_bp.route('/branding/remove-logo', methods=['POST'])
+ 102: @login_required
+ 103: def remove_logo():
+ 104:     if not _admin_only():
+ 105:         flash('Not allowed.', 'danger')
+ 106:         return redirect(url_for('dashboard.index'))
+ 107: 
+ 108:     settings = LabSettings.get()
+ 109:     if settings.logo_filename:
+ 110:         old_path = os.path.join(
+ 111:             current_app.root_path, 'static', 'uploads', 'branding',
+ 112:             settings.logo_filename,
+ 113:         )
+ 114:         if os.path.exists(old_path):
+ 115:             try:
+ 116:                 os.remove(old_path)
+ 117:             except OSError:
+ 118:                 pass
+ 119:         settings.logo_filename = None
+ 120:         db.session.commit()
+ 121:         flash('Logo removed.', 'info')
+ 122: 
+ 123:     return redirect(url_for('settings.branding'))
+ 124: # ============================================================
+ 125: # REPORT SIGNATURES — panel of doctors/staff on printed reports
+ 126: # ============================================================
+ 127: from core.models import ReportSignature
+ 128: 
+ 129: 
+ 130: @settings_bp.route('/report-signatures')
+ 131: @login_required
+ 132: def report_signatures():
+ 133:     if not _admin_only():
+ 134:         flash('Only administrators can manage report signatures.', 'danger')
+ 135:         return redirect(url_for('dashboard.index'))
+ 136: 
+ 137:     sigs = ReportSignature.query.order_by(
+ 138:         ReportSignature.sort_order, ReportSignature.id
+ 139:     ).all()
+ 140:     from modules.tests.models import LabDepartment
+ 141:     depts = LabDepartment.query.filter_by(is_active=True).order_by(LabDepartment.name).all()
+ 142:     return render_template('report_signatures.html', signatures=sigs, departments=depts)
+ 143: 
+ 144: 
+ 145: @settings_bp.route('/report-signatures/create', methods=['POST'])
+ 146: @login_required
+ 147: def report_signature_create():
+ 148:     if not _admin_only():
+ 149:         return {'ok': False, 'error': 'Not allowed'}, 403
+ 150: 
+ 151:     name = (request.form.get('name') or '').strip()
+ 152:     quals = (request.form.get('qualifications') or '').strip()
+ 153:     desig = (request.form.get('designation') or '').strip()
+ 154: 
+ 155:     if not name:
+ 156:         flash('Name is required.', 'danger')
+ 157:         return redirect(url_for('settings.report_signatures'))
+ 158: 
+ 159:     # Place new signature at end
+ 160:     max_order = db.session.query(
+ 161:         db.func.coalesce(db.func.max(ReportSignature.sort_order), 0)
+ 162:     ).scalar()
+ 163: 
+ 164:     dept_ids = []
+ 165:     for v in request.form.getlist('departments'):
+ 166:         try:
+ 167:             dept_ids.append(int(v))
+ 168:         except (ValueError, TypeError):
+ 169:             pass
+ 170: 
+ 171:     sig = ReportSignature(
+ 172:         name=name,
+ 173:         qualifications=quals or None,
+ 174:         designation=desig or None,
+ 175:         sort_order=max_order + 1,
+ 176:         is_active=True,
+ 177:         departments=dept_ids or None,
+ 178:     )
+ 179:     db.session.add(sig)
+ 180:     db.session.commit()
+ 181: 
+ 182:     flash(f'Signature "{name}" added.', 'success')
+ 183:     return redirect(url_for('settings.report_signatures'))
+ 184: 
+ 185: 
+ 186: @settings_bp.route('/report-signatures/<int:sig_id>/update', methods=['POST'])
+ 187: @login_required
+ 188: def report_signature_update(sig_id):
+ 189:     if not _admin_only():
+ 190:         return {'ok': False, 'error': 'Not allowed'}, 403
+ 191: 
+ 192:     sig = ReportSignature.query.get_or_404(sig_id)
+ 193: 
+ 194:     name = (request.form.get('name') or '').strip()
+ 195:     quals = (request.form.get('qualifications') or '').strip()
+ 196:     desig = (request.form.get('designation') or '').strip()
+ 197: 
+ 198:     if not name:
+ 199:         flash('Name is required.', 'danger')
+ 200:         return redirect(url_for('settings.report_signatures'))
+ 201: 
+ 202:     dept_ids = []
+ 203:     for v in request.form.getlist('departments'):
+ 204:         try:
+ 205:             dept_ids.append(int(v))
+ 206:         except (ValueError, TypeError):
+ 207:             pass
+ 208: 
+ 209:     sig.name = name
+ 210:     sig.qualifications = quals or None
+ 211:     sig.designation = desig or None
+ 212:     sig.departments = dept_ids or None
+ 213:     db.session.commit()
+ 214: 
+ 215:     flash(f'Signature "{name}" updated.', 'success')
+ 216:     return redirect(url_for('settings.report_signatures'))
+ 217: 
+ 218: 
+ 219: @settings_bp.route('/report-signatures/<int:sig_id>/toggle', methods=['POST'])
+ 220: @login_required
+ 221: def report_signature_toggle(sig_id):
+ 222:     if not _admin_only():
+ 223:         return {'ok': False, 'error': 'Not allowed'}, 403
+ 224: 
+ 225:     sig = ReportSignature.query.get_or_404(sig_id)
+ 226:     sig.is_active = not sig.is_active
+ 227:     db.session.commit()
+ 228: 
+ 229:     flash(
+ 230:         f'Signature "{sig.name}" {"shown" if sig.is_active else "hidden"}.',
+ 231:         'info',
+ 232:     )
+ 233:     return redirect(url_for('settings.report_signatures'))
+ 234: 
+ 235: 
+ 236: @settings_bp.route('/report-signatures/<int:sig_id>/delete', methods=['POST'])
+ 237: @login_required
+ 238: def report_signature_delete(sig_id):
+ 239:     if not _admin_only():
+ 240:         return {'ok': False, 'error': 'Not allowed'}, 403
+ 241: 
+ 242:     sig = ReportSignature.query.get_or_404(sig_id)
+ 243:     name = sig.name
+ 244:     db.session.delete(sig)
+ 245:     db.session.commit()
+ 246: 
+ 247:     flash(f'Signature "{name}" deleted.', 'info')
+ 248:     return redirect(url_for('settings.report_signatures'))
+ 249: 
+ 250: 
+ 251: @settings_bp.route('/report-signatures/<int:sig_id>/move/<direction>', methods=['POST'])
+ 252: @login_required
+ 253: def report_signature_move(sig_id, direction):
+ 254:     if not _admin_only():
+ 255:         return {'ok': False, 'error': 'Not allowed'}, 403
+ 256: 
+ 257:     sig = ReportSignature.query.get_or_404(sig_id)
+ 258: 
+ 259:     if direction == 'up':
+ 260:         other = (
+ 261:             ReportSignature.query
+ 262:             .filter(ReportSignature.sort_order < sig.sort_order)
+ 263:             .order_by(ReportSignature.sort_order.desc())
+ 264:             .first()
+ 265:         )
+ 266:     elif direction == 'down':
+ 267:         other = (
+ 268:             ReportSignature.query
+ 269:             .filter(ReportSignature.sort_order > sig.sort_order)
+ 270:             .order_by(ReportSignature.sort_order.asc())
+ 271:             .first()
+ 272:         )
+ 273:     else:
+ 274:         other = None
+ 275: 
+ 276:     if other:
+ 277:         sig.sort_order, other.sort_order = other.sort_order, sig.sort_order
+ 278:         db.session.commit()
+ 279: 
+ 280:     return redirect(url_for('settings.report_signatures'))
+ 281: 
+ 282: # ============================================================
+ 283: # Referrals + Commission
+ 284: # ============================================================
+ 285: @settings_bp.route('/referrals')
+ 286: @login_required
+ 287: def referrals():
+ 288:     """List all referrals with inline commission editor."""
+ 289:     from modules.referrals.models import Referral
+ 290:     from flask import request as _rq
+ 291: 
+ 292:     q_search = _rq.args.get('q', '').strip()
+ 293:     query = Referral.query
+ 294:     if q_search:
+ 295:         query = query.filter(Referral.name.ilike(f'%{q_search}%'))
+ 296:     rows = query.order_by(Referral.name.asc()).all()
+ 297: 
+ 298:     return render_template(
+ 299:         'settings/referrals.html',
+ 300:         rows=rows,
+ 301:         q_search=q_search,
+ 302:     )
+ 303: 
+ 304: 
+ 305: @settings_bp.route('/referrals/<int:rid>/commission', methods=['POST'])
+ 306: @login_required
+ 307: def referral_commission(rid):
+ 308:     """Update one referral's commission percent."""
+ 309:     from modules.referrals.models import Referral
+ 310:     from extensions import db
+ 311:     from flask import request as _rq, flash, redirect, url_for
+ 312: 
+ 313:     ref = Referral.query.get_or_404(rid)
+ 314:     try:
+ 315:         pct = float(_rq.form.get('commission_percent', 0))
+ 316:     except (ValueError, TypeError):
+ 317:         pct = 0.0
+ 318:     pct = max(0.0, min(100.0, pct))
+ 319:     ref.commission_percent = pct
+ 320:     db.session.commit()
+ 321:     flash(f'Commission updated for {ref.name}: {pct:.1f}%', 'success')
+ 322:     return redirect(url_for('settings.referrals'))
+ 323: 
+ 324: 
+ 325: @settings_bp.route('/referrals/<int:rid>/delete', methods=['POST'])
+ 326: @login_required
+ 327: def referral_delete(rid):
+ 328:     """Remove a referral suggestion (safe — orders keep their referred_by_name)."""
+ 329:     from modules.referrals.models import Referral
+ 330:     from extensions import db
+ 331:     from flask import flash, redirect, url_for
+ 332: 
+ 333:     ref = Referral.query.get_or_404(rid)
+ 334:     name = ref.name
+ 335:     db.session.delete(ref)
+ 336:     db.session.commit()
+ 337:     flash(f'Referral "{name}" removed from suggestions.', 'info')
+ 338:     return redirect(url_for('settings.referrals'))
+ 339: 
+ 340: 
+ 341: @settings_bp.route('/referrals/create', methods=['POST'])
+ 342: @login_required
+ 343: def referral_create():
+ 344:     """Add a new referral. Available in the registration typeahead immediately."""
+ 345:     from modules.referrals.models import Referral
+ 346:     from extensions import db
+ 347:     from flask import request as _rq, flash, redirect, url_for
+ 348:     from sqlalchemy import func
+ 349: 
+ 350:     name = (_rq.form.get('name') or '').strip()
+ 351:     clinic = (_rq.form.get('clinic') or '').strip()
+ 352:     phone = (_rq.form.get('phone') or '').strip()
+ 353:     try:
+ 354:         pct = float(_rq.form.get('commission_percent', 0) or 0)
+ 355:     except (ValueError, TypeError):
+ 356:         pct = 0.0
+ 357:     pct = max(0.0, min(100.0, pct))
+ 358: 
+ 359:     if not name:
+ 360:         flash('Referral name is required.', 'warning')
+ 361:         return redirect(url_for('settings.referrals'))
+ 362: 
+ 363:     existing = Referral.query.filter(
+ 364:         func.lower(Referral.name) == name.lower()
+ 365:     ).first()
+ 366:     if existing:
+ 367:         flash(f'Referral "{name}" already exists.', 'warning')
+ 368:         return redirect(url_for('settings.referrals'))
+ 369: 
+ 370:     ref = Referral(
+ 371:         name=name,
+ 372:         clinic=clinic or None,
+ 373:         phone=phone or None,
+ 374:         times_used=0,
+ 375:         commission_percent=pct,
+ 376:     )
+ 377:     db.session.add(ref)
+ 378:     db.session.commit()
+ 379:     flash(f'Referral "{name}" added. It will appear in the registration form.', 'success')
+ 380:     return redirect(url_for('settings.referrals'))
+ 381: 
+ 382: 
+ 383: @settings_bp.route('/referrals/recalculate', methods=['POST'])
+ 384: @login_required
+ 385: def referrals_recalculate():
+ 386:     """Backfill commission on existing orders using current referral %."""
+ 387:     from datetime import datetime as _dt
+ 388:     from flask import flash, redirect, url_for
+ 389: 
+ 390:     d_from_str = request.form.get('date_from', '').strip()
+ 391:     d_to_str = request.form.get('date_to', '').strip()
+ 392:     d_from = d_to = None
+ 393:     try:
+ 394:         if d_from_str:
+ 395:             d_from = _dt.strptime(d_from_str, '%Y-%m-%d').date()
+ 396:         if d_to_str:
+ 397:             d_to = _dt.strptime(d_to_str, '%Y-%m-%d').date()
+ 398:     except (ValueError, TypeError):
+ 399:         pass
+ 400: 
+ 401:     from modules.orders.services import recalculate_commissions
+ 402:     updated, total = recalculate_commissions(d_from, d_to)
+ 403:     flash(
+ 404:         f'Recalculated commission for {updated} order(s). '
+ 405:         f'Total commission: {total:.2f}.',
+ 406:         'success',
+ 407:     )
+ 408:     return redirect(url_for('settings.referrals'))
+ 409: 
+ 410: # ============================================================
+ 411: # Antibiotics admin (master list for Culture & Sensitivity)
+ 412: # ============================================================
+ 413: @settings_bp.route('/antibiotics', methods=['GET', 'POST'])
+ 414: @login_required
+ 415: def antibiotics_list():
+ 416:     if not _admin_only():
+ 417:         flash('Only administrators can manage antibiotics.', 'danger')
+ 418:         return redirect(url_for('dashboard.index'))
+ 419: 
+ 420:     from core.models import Antibiotic
+ 421: 
+ 422:     if request.method == 'POST':
+ 423:         # add
+ 424:         name = (request.form.get('name') or '').strip()
+ 425:         short = (request.form.get('short_name') or '').strip() or None
+ 426:         grp = (request.form.get('group') or '').strip() or None
+ 427:         if name:
+ 428:             if Antibiotic.query.filter_by(name=name).first():
+ 429:                 flash(f'"{name}" already exists.', 'warning')
+ 430:             else:
+ 431:                 Antibiotic.query.session.add(Antibiotic(name=name, short_name=short, group=grp, sort_order=(Antibiotic.query.count() + 1), is_active=True))
+ 432:                 db.session.commit()
+ 433:                 flash(f'Antibiotic "{name}" added.', 'success')
+ 434:         return redirect(url_for('settings.antibiotics_list'))
+ 435: 
+ 436:     q = (request.args.get('q') or '').strip()
+ 437:     query = Antibiotic.query
+ 438:     if q:
+ 439:         like = f'%{q}%'
+ 440:         from sqlalchemy import or_
+ 441:         query = query.filter(or_(
+ 442:             Antibiotic.name.ilike(like),
+ 443:             Antibiotic.short_name.ilike(like),
+ 444:             Antibiotic.group.ilike(like),
+ 445:         ))
+ 446:     items = query.order_by(Antibiotic.group.asc(), Antibiotic.sort_order.asc()).all()
+ 447: 
+ 448:     # Distinct groups for dropdown
+ 449:     all_items = Antibiotic.query.all()
+ 450:     groups = sorted({(a.group or '').strip() for a in all_items if a.group and a.group.strip()})
+ 451:     return render_template('settings/antibiotics.html', items=items, groups=groups, q=q)
+ 452: 
+ 453: 
+ 454: @settings_bp.route('/antibiotics/<int:ab_id>/toggle', methods=['POST'])
+ 455: @login_required
+ 456: def antibiotic_toggle(ab_id):
+ 457:     if not _admin_only():
+ 458:         flash('Not allowed.', 'danger')
+ 459:         return redirect(url_for('dashboard.index'))
+ 460:     from core.models import Antibiotic
+ 461:     a = Antibiotic.query.get_or_404(ab_id)
+ 462:     a.is_active = not a.is_active
+ 463:     db.session.commit()
+ 464:     flash('Antibiotic updated.', 'success')
+ 465:     return redirect(url_for('settings.antibiotics_list'))
+ 466: 
+ 467: 
+ 468: @settings_bp.route('/antibiotics/<int:ab_id>/delete', methods=['POST'])
+ 469: @login_required
+ 470: def antibiotic_delete(ab_id):
+ 471:     if not _admin_only():
+ 472:         flash('Not allowed.', 'danger')
+ 473:         return redirect(url_for('dashboard.index'))
+ 474:     from core.models import Antibiotic
+ 475:     a = Antibiotic.query.get_or_404(ab_id)
+ 476:     db.session.delete(a)
+ 477:     db.session.commit()
+ 478:     flash('Antibiotic deleted.', 'info')
+ 479:     return redirect(url_for('settings.antibiotics_list'))
+ 480: 
+ 481: # ============================================================
+ 482: # Culture report label settings
+ 483: # ============================================================
+ 484: @settings_bp.route('/culture-labels', methods=['GET', 'POST'])
+ 485: @login_required
+ 486: def culture_labels():
+ 487:     if not _admin_only():
+ 488:         flash('Only administrators can change culture labels.', 'danger')
+ 489:         return redirect(url_for('dashboard.index'))
+ 490: 
+ 491:     from core.models import LabSettings
+ 492:     settings = LabSettings.get()
+ 493:     if not settings:
+ 494:         settings = LabSettings()
+ 495:         db.session.add(settings)
+ 496:         db.session.commit()
+ 497: 
+ 498:     if request.method == 'POST':
+ 499:         settings.culture_report_title      = (request.form.get('culture_report_title') or '').strip() or 'MICROBIOLOGY REPORT'
+ 500:         settings.culture_specimen_label    = (request.form.get('culture_specimen_label') or '').strip() or 'SPECIMEN'
+ 501:         settings.culture_prefix_label      = (request.form.get('culture_prefix_label') or '').strip() or 'CULTURE'
+ 502:         settings.culture_legend_text       = (request.form.get('culture_legend_text') or '').strip() or 'S= Sensitive  I= Intermediate  R= Resistant'
+ 503:         settings.culture_comments_label    = (request.form.get('culture_comments_label') or '').strip() or 'COMMENTS'
+ 504:         settings.culture_antibiotic_header = (request.form.get('culture_antibiotic_header') or '').strip() or 'Antibiotic Sensitivity'
+ 505:         settings.culture_bacteria_header   = (request.form.get('culture_bacteria_header') or '').strip() or 'Bacteria'
+ 506:         db.session.commit()
+ 507:         flash('Culture report labels updated.', 'success')
+ 508:         return redirect(url_for('settings.culture_labels'))
+ 509: 
+ 510:     return render_template('settings/culture_labels.html', settings=settings)
+ 511: 
+ 512: @settings_bp.route('/antibiotics/<int:ab_id>/edit', methods=['POST'])
+ 513: @login_required
+ 514: def antibiotic_edit(ab_id):
+ 515:     if not _admin_only():
+ 516:         flash('Not allowed.', 'danger')
+ 517:         return redirect(url_for('dashboard.index'))
+ 518:     from core.models import Antibiotic
+ 519:     a = Antibiotic.query.get_or_404(ab_id)
+ 520:     new_name  = (request.form.get('name') or '').strip()
+ 521:     new_short = (request.form.get('short_name') or '').strip() or None
+ 522:     new_group = (request.form.get('group') or '').strip() or None
+ 523:     if new_name:
+ 524:         a.name = new_name
+ 525:         a.short_name = new_short
+ 526:         a.group = new_group
+ 527:         db.session.commit()
+ 528:         flash(f'Antibiotic "{new_name}" updated.', 'success')
+ 529:     return redirect(url_for('settings.antibiotics_list'))
+ 530: 
+ 531: 
+ 532: # ============================================================
+ 533: # PCR TEMPLATES — per-test Methodology / Suggestion / Interp / Comments
+ 534: # ============================================================
+ 535: @settings_bp.route('/pcr-templates', methods=['GET', 'POST'])
+ 536: @login_required
+ 537: def pcr_templates():
+ 538:     if not _admin_only():
+ 539:         flash('Only administrators can manage PCR templates.', 'danger')
+ 540:         return redirect(url_for('dashboard.index'))
+ 541: 
+ 542:     from modules.tests.models import Test, PcrTemplate
+ 543: 
+ 544:     pcr_tests = (Test.query
+ 545:                  .filter(Test.result_format.in_(['pcr', 'molecular']))
+ 546:                  .order_by(Test.name)
+ 547:                  .all())
+ 548: 
+ 549:     selected_id = request.args.get('test_id', type=int) \
+ 550:                   or request.form.get('test_id', type=int)
+ 551:     selected = None
+ 552:     tpl = None
+ 553:     if selected_id:
+ 554:         selected = Test.query.get(selected_id)
+ 555:         if selected:
+ 556:             tpl = PcrTemplate.query.filter_by(test_id=selected_id).first()
+ 557: 
+ 558:     if request.method == 'POST' and selected:
+ 559:         if tpl is None:
+ 560:             tpl = PcrTemplate(test_id=selected.id)
+ 561:             db.session.add(tpl)
+ 562: 
+ 563:         def _clean(v):
+ 564:             v = (v or '').strip()
+ 565:             if v.lower() in ('none', 'null', 'undefined'):
+ 566:                 return None
+ 567:             return v or None
+ 568: 
+ 569:         tpl.methodology_html    = _clean(request.form.get('methodology_html'))
+ 570:         tpl.suggestion_html     = _clean(request.form.get('suggestion_html'))
+ 571:         tpl.interpretation_html = _clean(request.form.get('interpretation_html'))
+ 572:         tpl.comments_html       = _clean(request.form.get('comments_html'))
+ 573:         tpl.layout_html         = _clean(request.form.get('layout_html'))
+ 574:         db.session.commit()
+ 575: 
+ 576:         flash(f'PCR template saved for {selected.name}.', 'success')
+ 577:         return redirect(url_for('settings.pcr_templates', test_id=selected.id))
+ 578: 
+ 579:     return render_template(
+ 580:         'settings/pcr_templates.html',
+ 581:         pcr_tests=pcr_tests,
+ 582:         selected=selected,
+ 583:         tpl=tpl,
+ 584:     )
+ 585: 
+ 586: 
+ 587: # ============================================================
+ 588: # LABORATORIES — external labs / companies
+ 589: # ============================================================
+ 590: @settings_bp.route('/laboratories')
+ 591: @login_required
+ 592: def laboratories():
+ 593:     from modules.tests.models import RateCategory
+ 594:     from modules.laboratories.models import Laboratory
+ 595:     from flask import request as _rq
+ 596: 
+ 597:     q_search = _rq.args.get('q', '').strip()
+ 598:     # view=ref (Administration → Reference Labs)
+ 599:     # view=out (Lab Test Settings → Outsource Labs)
+ 600:     # view=all (default, shows both panels)
+ 601:     view = (_rq.args.get('view') or 'ref').strip().lower()
+ 602:     if view not in ('all', 'ref', 'out'):
+ 603:         view = 'ref'
+ 604: 
+ 605:     base = Laboratory.query
+ 606:     if q_search:
+ 607:         base = base.filter(Laboratory.name.ilike(f'%{q_search}%'))
+ 608: 
+ 609:     rows_ref = (base.filter(Laboratory.is_partner_lab == False)  # noqa: E712
+ 610:                     .order_by(Laboratory.name.asc()).all())
+ 611:     rows_out = (base.filter(Laboratory.is_partner_lab == True)   # noqa: E712
+ 612:                     .order_by(Laboratory.name.asc()).all())
+ 613: 
+ 614:     return render_template('settings/laboratories.html',
+ 615:                            rows_ref=rows_ref,
+ 616:                            rows_out=rows_out,
+ 617:                            q_search=q_search,
+ 618:                            view_type='all',
+ 619:                            view=view,
+ 620:                              rate_categories=RateCategory.query.filter_by(is_active=True).order_by(RateCategory.code.asc()).all())
+ 621: 
+ 622: 
+ 623: @settings_bp.route('/laboratories/create', methods=['POST'])
+ 624: @login_required
+ 625: def laboratory_create():
+ 626:     from modules.laboratories.models import Laboratory
+ 627:     from extensions import db
+ 628:     from flask import request as _rq, flash, redirect, url_for
+ 629:     from sqlalchemy import func
+ 630: 
+ 631:     name = (_rq.form.get('name') or '').strip()
+ 632:     if not name:
+ 633:         flash('Laboratory name is required.', 'warning')
+ 634:         return redirect(url_for('settings.laboratories', view=(request.form.get('view') or request.args.get('view') or 'ref')))
+ 635: 
+ 636:     existing = Laboratory.query.filter(func.lower(Laboratory.name) == name.lower()).first()
+ 637:     if existing:
+ 638:         flash(f'Laboratory "{name}" already exists.', 'warning')
+ 639:         return redirect(url_for('settings.laboratories', view=(request.form.get('view') or request.args.get('view') or 'ref')))
+ 640:     def _i(k):
+ 641:         try:
+ 642:             return int(_rq.form.get(k) or 0) or None
+ 643:         except (ValueError, TypeError):
+ 644:             return None
+ 645: 
+ 646:     def _f(k):
+ 647:         try:
+ 648:             return float(_rq.form.get(k, 0) or 0)
+ 649:         except (ValueError, TypeError):
+ 650:             return 0.0
+ 651: 
+ 652:     lab = Laboratory(
+ 653:         name=name,
+ 654:         contact_person=(_rq.form.get('contact_person') or '').strip() or None,
+ 655:         phone=(_rq.form.get('phone') or '').strip() or None,
+ 656:         email=(_rq.form.get('email') or '').strip() or None,
+ 657:         address=(_rq.form.get('address') or '').strip() or None,
+ 658:         notes=(_rq.form.get('notes') or '').strip() or None,
+ 659:         discount_percent=0.0,
+ 660:         commission_percent=_f('commission_percent'),
+ 661:         is_partner_lab=bool(_rq.form.get('is_partner_lab')),
+ 662:         default_max_discount_percent=(
+ 663:             _f('default_max_discount_percent')
+ 664:             if _rq.form.get('default_max_discount_percent') else None
+ 665:         ),
+ 666:         is_active=True,
+ 667:     )
+ 668:     db.session.add(lab)
+ 669:     db.session.commit()
+ 670:     try:
+ 671:         from modules.laboratories.services import sync_lab_rate_list
+ 672:         sync_lab_rate_list(lab)
+ 673:     except Exception as _e:
+ 674:         db.session.rollback()
+ 675:         print(f'[lab-create] rate list sync failed: {_e}')
+ 676:     flash(f'Laboratory "{name}" added.', 'success')
+ 677:     _view = 'out' if lab.is_partner_lab else 'ref'
+ 678:     return redirect(url_for('settings.laboratories', view=_view))
+ 679: 
+ 680: 
+ 681: @settings_bp.route('/laboratories/<int:lid>/edit', methods=['POST'])
+ 682: @login_required
+ 683: def laboratory_edit(lid):
+ 684:     from modules.laboratories.models import Laboratory
+ 685:     from extensions import db
+ 686:     from flask import request as _rq, flash, redirect, url_for
+ 687: 
+ 688:     lab = Laboratory.query.get_or_404(lid)
+ 689: 
+ 690:     def _f(k, default=0.0):
+ 691:         try:
+ 692:             return float(_rq.form.get(k, default) or default)
+ 693:         except (ValueError, TypeError):
+ 694:             return default
+ 695: 
+ 696:     lab.name = (_rq.form.get('name') or lab.name).strip()
+ 697:     lab.contact_person = (_rq.form.get('contact_person') or '').strip() or None
+ 698:     lab.phone = (_rq.form.get('phone') or '').strip() or None
+ 699:     lab.email = (_rq.form.get('email') or '').strip() or None
+ 700:     lab.address = (_rq.form.get('address') or '').strip() or None
+ 701:     lab.notes = (_rq.form.get('notes') or '').strip() or None
+ 702:     # lab.discount_percent: read-only, derived from rate list (kept for fallback)
+ 703:     lab.is_partner_lab = bool(_rq.form.get('is_partner_lab'))
+ 704:     lab.default_max_discount_percent = (
+ 705:         _f('default_max_discount_percent')
+ 706:         if _rq.form.get('default_max_discount_percent') else None
+ 707:     )
+ 708:     lab.commission_percent = _f('commission_percent')
+ 709:     db.session.commit()
+ 710:     try:
+ 711:         from modules.laboratories.services import sync_lab_rate_list
+ 712:         sync_lab_rate_list(lab)
+ 713:     except Exception as _e:
+ 714:         db.session.rollback()
+ 715:         print(f'[lab-edit] rate list sync failed: {_e}')
+ 716:     flash(f'Laboratory "{lab.name}" updated.', 'success')
+ 717:     return redirect(url_for('settings.laboratories', view=(request.form.get('view') or request.args.get('view') or 'ref')))
+ 718: 
+ 719: 
+ 720: @settings_bp.route('/laboratories/<int:lid>/toggle', methods=['POST'])
+ 721: @login_required
+ 722: def laboratory_toggle(lid):
+ 723:     from modules.laboratories.models import Laboratory
+ 724:     from extensions import db
+ 725:     from flask import flash, redirect, url_for
+ 726: 
+ 727:     lab = Laboratory.query.get_or_404(lid)
+ 728:     lab.is_active = not lab.is_active
+ 729:     db.session.commit()
+ 730:     flash(f'Laboratory "{lab.name}" {"enabled" if lab.is_active else "disabled"}.', 'info')
+ 731:     return redirect(url_for('settings.laboratories', view=(request.form.get('view') or request.args.get('view') or 'ref')))
+ 732: 
+ 733: 
+ 734: @settings_bp.route('/laboratories/<int:lid>/delete', methods=['POST'])
+ 735: @login_required
+ 736: def laboratory_delete(lid):
+ 737:     from modules.laboratories.models import Laboratory
+ 738:     from extensions import db
+ 739:     from flask import flash, redirect, url_for
+ 740: 
+ 741:     lab = Laboratory.query.get_or_404(lid)
+ 742:     name = lab.name
+ 743:     db.session.delete(lab)
+ 744:     db.session.commit()
+ 745:     flash(f'Laboratory "{name}" removed.', 'info')
+ 746:     return redirect(url_for('settings.laboratories', view=(request.form.get('view') or request.args.get('view') or 'ref')))
+ 747: 
+ 748: 
+ 749: # ============================================================
+ 750: # PRINTER SETTINGS — per print category
+ 751: # ============================================================
+ 752: @settings_bp.route('/printers', methods=['GET', 'POST'])
+ 753: @login_required
+ 754: def printers():
+ 755:     from extensions import db
+ 756:     from flask import request as _rq, flash, redirect, url_for
+ 757:     from core.models import LabSettings
+ 758: 
+ 759:     s = LabSettings.get()
+ 760:     if s is None:
+ 761:         s = LabSettings()
+ 762:         db.session.add(s)
+ 763:         db.session.commit()
+ 764: 
+ 765:     if _rq.method == 'POST':
+ 766:         s.printer_patient_bill = (_rq.form.get('printer_patient_bill') or '').strip() or None
+ 767:         s.printer_lab_bill     = (_rq.form.get('printer_lab_bill')     or '').strip() or None
+ 768:         s.printer_report       = (_rq.form.get('printer_report')       or '').strip() or None
+ 769:         s.printer_barcode      = (_rq.form.get('printer_barcode')      or '').strip() or None
+ 770:         db.session.commit()
+ 771:         flash('Printer settings saved.', 'success')
+ 772:         return redirect(url_for('settings.printers'))
+ 773: 
+ 774:     from core.printers import list_printers
+ 775:     available = list_printers()
+ 776:     return render_template('settings/printers.html', s=s, available=available)
+ 777: 
+ 778: 
+ 779: # ============================================================
+ 780: # REPORT PAGE SETUP
+ 781: # ============================================================
+ 782: @settings_bp.route('/report-setup', methods=['GET', 'POST'])
+ 783: @login_required
+ 784: def report_setup():
+ 785:     from extensions import db
+ 786:     from flask import request as _rq, flash, redirect, url_for
+ 787:     from core.models import LabSettings
+ 788: 
+ 789:     s = LabSettings.get()
+ 790:     if s is None:
+ 791:         s = LabSettings()
+ 792:         db.session.add(s)
+ 793:         db.session.commit()
+ 794: 
+ 795:     if _rq.method == 'POST':
+ 796:         # ---- Branding / header (merged from /settings/branding) ----
+ 797:         s.lab_name    = (_rq.form.get('lab_name') or s.lab_name or '').strip()
+ 798:         s.tagline     = _rq.form.get('tagline') or ''
+ 799:         s.address     = _rq.form.get('address') or ''
+ 800:         s.phone       = _rq.form.get('phone') or ''
+ 801:         s.email       = _rq.form.get('email') or ''
+ 802:         s.website     = _rq.form.get('website') or ''
+ 803:         s.license_no  = _rq.form.get('license_no') or ''
+ 804:         s.footer_note = _rq.form.get('footer_note') or ''
+ 805:         s.primary_color = (_rq.form.get('primary_color') or '#0d6efd').strip()
+ 806:         s.header_style      = (_rq.form.get('header_style') or 'centered').strip()
+ 807:         s.header_logo_size  = (_rq.form.get('header_logo_size') or 'medium').strip()
+ 808:         s.header_show_divider = bool(_rq.form.get('header_show_divider'))
+ 809:         s.header_show_contact = bool(_rq.form.get('header_show_contact'))
+ 810:         s.header_divider_color = (_rq.form.get('header_divider_color') or '').strip() or None
+ 811: 
+ 812:         # ---- Logo upload ----
+ 813:         file = _rq.files.get('logo')
+ 814:         if file and file.filename:
+ 815:             import os, uuid
+ 816:             from flask import current_app
+ 817:             ext = file.filename.rsplit('.', 1)[-1].lower()
+ 818:             allowed = {'png', 'jpg', 'jpeg', 'svg', 'webp'}
+ 819:             if ext not in allowed:
+ 820:                 flash('Unsupported logo format. Use png/jpg/svg/webp.', 'danger')
+ 821:                 return redirect(url_for('settings.report_setup'))
+ 822:             # Delete old
+ 823:             if s.logo_filename:
+ 824:                 old_path = os.path.join(current_app.root_path, 'static',
+ 825:                                         'uploads', 'branding', s.logo_filename)
+ 826:                 if os.path.exists(old_path):
+ 827:                     try: os.remove(old_path)
+ 828:                     except OSError: pass
+ 829:             new_name = f'logo_{uuid.uuid4().hex[:12]}.{ext}'
+ 830:             save_dir = os.path.join(current_app.root_path, 'static',
+ 831:                                     'uploads', 'branding')
+ 832:             os.makedirs(save_dir, exist_ok=True)
+ 833:             file.save(os.path.join(save_dir, new_name))
+ 834:             s.logo_filename = new_name
+ 835: 
+ 836:         def _int(k, default):
+ 837:             try:
+ 838:                 return int(_rq.form.get(k) or default)
+ 839:             except (ValueError, TypeError):
+ 840:                 return default
+ 841: 
+ 842:         def _flt(k, default):
+ 843:             try:
+ 844:                 return float(_rq.form.get(k) or default)
+ 845:             except (ValueError, TypeError):
+ 846:                 return default
+ 847: 
+ 848:         def _str(k, default):
+ 849:             return (_rq.form.get(k) or default).strip() or default
+ 850: 
+ 851:         s.report_page_size      = _str('report_page_size', 'A4')
+ 852:         s.report_orientation    = _str('report_orientation', 'portrait')
+ 853:         s.report_margin_top     = _flt('report_margin_top', 0.6)
+ 854:         s.report_margin_bottom  = _flt('report_margin_bottom', 0.6)
+ 855:         s.report_margin_left    = _flt('report_margin_left', 0.8)
+ 856:         s.report_margin_right   = _flt('report_margin_right', 0.8)
+ 857:         s.report_font_family    = _str('report_font_family', 'Helvetica')
+ 858:         s.report_base_font_size = _int('report_base_font_size', 8)
+ 859:         s.report_show_qr = bool(_rq.form.get('report_show_qr'))
+ 860: 
+ 861:         s.bill_page_size      = _str('bill_page_size', 'A4')
+ 862:         s.bill_orientation    = _str('bill_orientation', 'portrait')
+ 863:         s.bill_margin_top     = _flt('bill_margin_top', 0.5)
+ 864:         s.bill_margin_bottom  = _flt('bill_margin_bottom', 0.5)
+ 865:         s.bill_margin_left    = _flt('bill_margin_left', 0.5)
+ 866:         s.bill_margin_right   = _flt('bill_margin_right', 0.5)
+ 867:         s.bill_font_family    = _str('bill_font_family', 'Helvetica')
+ 868:         s.bill_base_font_size = _int('bill_base_font_size', 8)
+ 869: 
+ 870:         s.label_page_size      = _str('label_page_size', 'A4')
+ 871:         s.label_orientation    = _str('label_orientation', 'portrait')
+ 872:         s.label_margin_top     = _flt('label_margin_top', 0.5)
+ 873:         s.label_margin_bottom  = _flt('label_margin_bottom', 0.5)
+ 874:         s.label_margin_left    = _flt('label_margin_left', 0.2)
+ 875:         s.label_margin_right   = _flt('label_margin_right', 0.2)
+ 876:         s.label_font_family    = _str('label_font_family', 'Helvetica')
+ 877:         s.label_base_font_size = _int('label_base_font_size', 8)
+ 878:         s.label_grid_cols      = _int('label_grid_cols', 3)
+ 879:         s.label_grid_rows      = _int('label_grid_rows', 8)
+ 880: 
+ 881:         db.session.commit()
+ 882:         flash('Report setup saved.', 'success')
+ 883:         return redirect(url_for('settings.report_setup'))
+ 884: 
+ 885:     return render_template('settings/report_setup.html', s=s)
+ 886: 
+ 887: 
+ 888: @settings_bp.route('/report-setup/preview')
+ 889: @login_required
+ 890: def report_setup_preview():
+ 891:     from flask import send_file
+ 892:     from modules.reports.pdf.preview import build_preview_pdf
+ 893:     buf = build_preview_pdf()
+ 894:     return send_file(buf, mimetype='application/pdf',
+ 895:                      download_name='report_preview.pdf',
+ 896:                      as_attachment=False)
