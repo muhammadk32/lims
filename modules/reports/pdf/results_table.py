@@ -17,6 +17,7 @@ from .rt_helpers import (
     _sorted_children, _rrfo, _sanitize_para, _norm_pdf_color, _flag_result,
     _QUALITATIVE_TERMS, _NON_TABULAR_FORMATS, _qualitative_norm,
     _is_qualitative_value, _emptyish_report_value, _is_qualitative_panel,
+    footnote_blocks_for, footnote_paragraphs, footnote_cell_flowable,
 )
 from .rt_histopath import _collect_histopath
 from .rt_pcr import (
@@ -67,8 +68,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         alignment=1, fontName='Helvetica-Bold',
     )
 
-    def _range_cell(range_text, result_value=None):
-        return Paragraph(_sanitize_para(range_text or '-') or '-', cell_ctr)
+    def _range_cell(range_text, test=None):
+        txt = _sanitize_para(range_text or '-') or '-'
+        if txt in ('-', '') and test is not None and \
+                (getattr(test, 'interpretation_note', None) or '').strip():
+            txt = 'See Below'
+        return Paragraph(txt, cell_ctr)
 
     def _result_cell(result_value, result_notes=None):
         from xml.sax.saxutils import escape as _esc
@@ -134,28 +139,21 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             out.append(esc)
         return '<br/>'.join(out)
 
-    def _test_footnotes_html(test):
-        parts = []
-        if getattr(test, 'default_remarks', None):
-            parts.append('<b>Default Remarks:</b><br/>' + _nl_to_br(test.default_remarks))
-        if getattr(test, 'methodology_note', None):
-            parts.append('<b>Methodology:</b><br/>' + _nl_to_br(test.methodology_note))
-        if getattr(test, 'interpretation_note', None):
-            parts.append('<b>Interpretation:</b><br/>' + _nl_to_br(test.interpretation_note))
-        return '<br/><br/>'.join(parts)
+    _fn_inner_w = (content_width or 170 * mm) - 14
 
     def _footnote_cells(test, ncols):
-        html = _test_footnotes_html(test)
-        if not html:
+        fl = footnote_cell_flowable(
+            footnote_blocks_for(test), footnote_style, _fn_inner_w)
+        if fl is None:
             return None
-        return [Paragraph(html, footnote_style)] + \
-               [Paragraph('', cell_style)] * (ncols - 1)
+        return [fl] + [Paragraph('', cell_style)] * (ncols - 1)
 
     def _footnote_flowables(test):
-        html = _test_footnotes_html(test)
-        if not html:
+        paras = footnote_paragraphs(
+            footnote_blocks_for(test), footnote_style)
+        if not paras:
             return []
-        return [Spacer(1, 2 * mm), Paragraph(html, footnote_style)]
+        return [Spacer(1, 2 * mm)] + paras
 
     def _department_note_flowables(cat):
         note = (getattr(cat, 'report_note', '') or '').strip()
@@ -165,21 +163,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
     def _param_footnote_cells(test, ncols):
         """Full-width sub-row beneath a panel parameter carrying its
-        Remarks / Methodology / Interpretation notes."""
-        parts = []
-        remarks = (getattr(test, 'default_remarks', None) or '').strip()
-        if remarks:
-            parts.append('<b>Remarks:</b><br/>' + _nl_to_br(remarks))
-        meth = (getattr(test, 'methodology_note', None) or '').strip()
-        if meth:
-            parts.append('<b>Methodology:</b><br/>' + _nl_to_br(meth))
-        interp = (getattr(test, 'interpretation_note', None) or '').strip()
-        if interp:
-            parts.append('<b>Interpretation:</b><br/>' + _nl_to_br(interp))
-        if not parts:
+        Interpretation / Methodology / Remarks notes."""
+        fl = footnote_cell_flowable(
+            footnote_blocks_for(test, 'Remarks'), footnote_style, _fn_inner_w)
+        if fl is None:
             return None
-        return [Paragraph('<br/><br/>'.join(parts), footnote_style)] + \
-               [Paragraph('', cell_style)] * (ncols - 1)
+        return [fl] + [Paragraph('', cell_style)] * (ncols - 1)
 
     # Header row (used only if no categories exist)
     def fmt_date(d):
@@ -832,7 +821,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     else:
                         row = [
                             _name_cell,
-                            Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.result_value),
+                            Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.test),
                             Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_ctr),
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
                         ]
@@ -975,7 +964,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
                 row = [
                     Paragraph(item.test.name, cell_bold),
-                    _range_cell(_rrfo(item.test, order), item.result_value),
+                    _range_cell(_rrfo(item.test, order), item.test),
                     Paragraph(item.test.unit or '-', cell_ctr),
                     _result_cell(item.result_value, getattr(item, 'result_notes', None)),
                 ]

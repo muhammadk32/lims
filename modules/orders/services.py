@@ -19,6 +19,35 @@ from .queries import (
 # ============================================================
 # New order (the big POST)
 # ============================================================
+def _item_extras(form, test_id):
+    """Pull per-item snapshot fields from the form."""
+    from datetime import datetime as _dt
+    try:
+        rpt = form.get(f'reporting_date_{test_id}', '').strip()
+        rpt_dt = _dt.strptime(rpt.replace('T', ' ')[:16], '%Y-%m-%d %H:%M') if rpt else None
+    except (ValueError, TypeError):
+        rpt_dt = None
+    return {
+        'reporting_date': rpt_dt,
+        'sample_type': (form.get(f'sample_type_{test_id}', '') or '').strip() or None,
+    }
+
+
+def _company_rate(form, test_id, fallback_price):
+    raw = form.get(f'company_rate_{test_id}', '').strip()
+    if raw:
+        try:
+            return float(raw)
+        except (ValueError, TypeError):
+            pass
+    return fallback_price
+
+
+def _is_parameter_marker(test):
+    """True for '**'-prefixed parameter/section markers — never billable."""
+    return bool(test) and (test.name or '').strip().startswith('**')
+
+
 def create_patient(form):
     """Build + persist a new Patient from the reception form.
 
@@ -147,35 +176,17 @@ def create_order(patient, tests, form, user):
     order.snapshot_patient(patient)
 
     # ---------- Items ----------
-    from datetime import datetime as _dt
-
-    def _item_extras(test_id):
-        """Pull per-item snapshot fields from the form."""
-        try:
-            rpt = form.get(f'reporting_date_{test_id}', '').strip()
-            rpt_dt = _dt.strptime(rpt.replace('T', ' ')[:16], '%Y-%m-%d %H:%M') if rpt else None
-        except (ValueError, TypeError):
-            rpt_dt = None
-        return {
-            'reporting_date': rpt_dt,
-            'sample_type': (form.get(f'sample_type_{test_id}', '') or '').strip() or None,
-        }
-
-    def _company_rate(test_id, fallback_price):
-        raw = form.get(f'company_rate_{test_id}', '').strip()
-        if raw:
-            try:
-                return float(raw)
-            except (ValueError, TypeError):
-                pass
-        return fallback_price
-
     # ---- Safety: reject any inactive test (defense-in-depth) ----
     _inactive = [t for t in tests if not getattr(t, 'is_active', True)]
     if _inactive:
         names = ', '.join(t.name for t in _inactive[:3])
         extra = ' …' if len(_inactive) > 3 else ''
         raise ValueError(f'Cannot create order. These tests are inactive: {names}{extra}')
+
+    # ---- '**' parameter/section markers are never billable line items ----
+    tests = [t for t in tests if not _is_parameter_marker(t)]
+    if not tests:
+        raise ValueError('Please select at least one test.')
 
     # ---- B3 guard: block any test (panel or standalone) that is already inside a selected package ----
     selected_ids = {t.id for t in tests}
@@ -192,8 +203,8 @@ def create_order(patient, tests, form, user):
         raise ValueError(' '.join(lines))
 
     for t in tests:
-        extras = _item_extras(t.id)
-        comp_rate = _company_rate(t.id, t.price)
+        extras = _item_extras(form, t.id)
+        comp_rate = _company_rate(form, t.id, t.price)
         if t.is_panel:
             parent = OrderItem(
                 order_id=order.id,
@@ -462,8 +473,13 @@ def send_back_order(order, reason, user):
 # ============================================================
 # Edit / unlock / un-cancel
 # ============================================================
-def update_order(order, form, new_test_ids, user):
+def update_order(order, form, keep_item_ids, new_test_ids, user):
     """Update an order's patient info, tests, discount and referral.
+
+    keep_item_ids : OrderItem.id values for existing top-level rows to keep.
+    new_test_ids  : Test.id values for tests being added (Test ids ONLY —
+                    never OrderItem ids; mixing the two namespaces is what
+                    used to spawn phantom billable rows).
 
     Blocks when results exist unless the order has been unlocked by admin.
     Removing a test is blocked when that test already has a result.
@@ -505,11 +521,46 @@ def update_order(order, form, new_test_ids, user):
 
     # ---- 2. Update items ----
     current_top = list(order.top_level_items)
-    incoming = set(new_test_ids or [])
+    keep_ids = set(keep_item_ids or [])
+    kept = [i for i in current_top if i.id in keep_ids]
 
-    # Remove top-level items whose id is not in incoming
+    # Resolve the tests the user wants to add BEFORE mutating anything,
+    # so a conflict aborts cleanly.
+    existing_test_ids = {i.test_id for i in kept}
+    covered_ids = set(existing_test_ids)
+    for i in kept:
+        for c in i.children:
+            covered_ids.add(c.test_id)
+
+    new_tests = []
+    added_test_ids = set()
+    conflicts = []
+    for tid in new_test_ids or []:
+        if tid in existing_test_ids or tid in added_test_ids:
+            continue
+        t = Test.query.get(tid)
+        if not t or not getattr(t, 'is_active', True):
+            continue
+        if _is_parameter_marker(t):
+            continue
+        if tid in covered_ids:
+            owner = next((i.test.name for i in kept
+                          if any(c.test_id == tid for c in i.children)), None)
+            conflicts.append((t.name, owner or 'this order'))
+            continue
+        new_tests.append(t)
+        added_test_ids.add(t.id)
+
+    if conflicts:
+        lines = ['<b>Cannot update order.</b> These tests are already included in a selected package:']
+        for tst, pkg in conflicts:
+            lines.append(f'<br>&bull; <b>{tst}</b> is inside <b>{pkg}</b>')
+        lines.append('<br>Please remove the duplicate tests and try again.')
+        return False, ' '.join(lines)
+
+    # Remove top-level items whose id is not kept
     for item in current_top:
-        if item.id not in incoming:
+        if item.id not in keep_ids:
             # block if it has a result (or any child has a result)
             has_result = bool((item.result_value or '').strip())
             if not has_result and item.has_children:
@@ -520,17 +571,14 @@ def update_order(order, form, new_test_ids, user):
 
     db.session.flush()
 
-    # Add new tests that weren't already there
-    existing_test_ids = {i.test_id for i in current_top if i.id in incoming}
-    for tid in new_test_ids or []:
-        if tid in existing_test_ids:
-            continue
-        t = Test.query.get(tid)
-        if not t:
-            continue
+    # Add the new tests — identical records to create_order
+    for t in new_tests:
+        extras = _item_extras(form, t.id)
+        comp_rate = _company_rate(form, t.id, t.price)
         if t.is_panel:
             parent = OrderItem(order_id=order.id, test_id=t.id, price=t.price,
-                               parent_item_id=None, sort_order=0)
+                               company_rate=comp_rate,
+                               parent_item_id=None, sort_order=0, **extras)
             db.session.add(parent)
             db.session.flush()
             for idx, param in enumerate(t.get_parameters()):
@@ -538,8 +586,21 @@ def update_order(order, form, new_test_ids, user):
                                          parent_item_id=parent.id, sort_order=idx))
         else:
             db.session.add(OrderItem(order_id=order.id, test_id=t.id, price=t.price,
-                                     parent_item_id=None, sort_order=0))
+                                     company_rate=comp_rate,
+                                     parent_item_id=None, sort_order=0, **extras))
     db.session.flush()
+
+    # New work on a finished order sends it back into the lab pipeline so
+    # the added tests surface on the Result Entry queue.
+    if new_tests and order.status in (OrderStatus.COMPLETED, OrderStatus.APPROVED):
+        was_approved = order.status == OrderStatus.APPROVED
+        order.status = OrderStatus.IN_PROCESS
+        order.reported_at = None
+        order.reported_by_id = None
+        if was_approved:
+            for it in order.top_level_items:
+                it.verified_at = None
+                it.verified_by_id = None
 
     # ---- 3. Discount ----
     dtype = (form.get('discount_type') or 'amount').strip()
@@ -599,6 +660,283 @@ def update_order(order, form, new_test_ids, user):
     db.session.commit()
     log_action('update', 'order', order.id,
                f'Edited order {order.order_code}')
+    return True, None
+
+
+def update_order_full(order, form, test_ids, user):
+    """Full registration-form edit: patient snapshot, tests basket diff,
+    order metadata (referral / laboratory / registration date), billing
+    discount, and payment delta.
+
+    test_ids are Test.id values for EVERY row in the basket (kept + new) —
+    diffing is done by test_id against the order's existing top-level items,
+    so OrderItem.id / Test.id namespaces can never collide.
+
+    Items that already have results cannot be removed (same rule as
+    update_order). Newly added tests get identical records to create_order
+    (company_rate, reporting_date, sample_type, panel children, 'pending'
+    item status) and '**' parameter markers are never added.
+
+    Returns (ok, error_message).
+    """
+    from modules.orders.models import OrderStatus, OrderItem
+    from modules.billing.models import Payment, PaymentMethod
+    from modules.tests.models import Test
+
+    if order.status == OrderStatus.CANCELLED:
+        return False, 'Cancelled orders cannot be edited.'
+    if order.has_any_results and not order.edit_unlocked:
+        return False, 'Results already entered. An admin must unlock the order first.'
+
+    # ---------- 1. Patient snapshot (per-order columns) ----------
+    name = (form.get('patient_name') or form.get('full_name') or '').strip()
+    if name:
+        order.patient_name = name
+    for field, col in (
+        ('phone', 'patient_phone'),
+        ('patient_phone', 'patient_phone'),
+        ('email', 'patient_email'),
+        ('patient_email', 'patient_email'),
+        ('address', 'patient_address'),
+        ('patient_address', 'patient_address'),
+        ('gender', 'patient_gender'),
+        ('patient_gender', 'patient_gender'),
+        ('blood_group', 'patient_blood_group'),
+        ('patient_blood_group', 'patient_blood_group'),
+    ):
+        # Skip fields not rendered by the current form config —
+        # otherwise hidden fields would wipe stored values.
+        if field not in form:
+            continue
+        v = (form.get(field) or '').strip()
+        setattr(order, col, v or None)
+
+    if 'age_value' in form or 'age' in form or 'age_years' in form:
+        age_value, age_unit = _parse_age(form)
+        order.patient_age_value = age_value
+        order.patient_age_unit = age_unit
+        order.patient_age = (int(round(_to_years(age_value, age_unit)))
+                             if age_value is not None else None)
+    dob = parse_date(form.get('date_of_birth') or form.get('patient_dob'))
+    if dob is not None:
+        order.patient_dob = dob
+
+    # MRN has no order-snapshot column — it lives on the shared Patient.
+    patient = order.patient
+    if patient is not None:
+        mrn = (form.get('mrn') or form.get('patient_mr_no') or '').strip()
+        if mrn:
+            patient.mrn = mrn
+
+    # ---------- 2. Tests basket — diff by Test.id ----------
+    incoming_ids = set(test_ids or [])
+    current_top = list(order.top_level_items)
+
+    # Resolve incoming tests once (keep inactive ones so kept rows survive)
+    all_incoming = {}
+    if incoming_ids:
+        for t in Test.query.filter(Test.id.in_(incoming_ids)).all():
+            all_incoming[t.id] = t
+
+    # Kept = existing top-level items whose test is still in the basket.
+    # '**' parameter markers are never valid basket rows — they get dropped.
+    def _is_kept(item):
+        t = item.test
+        return (t is not None and item.test_id in incoming_ids
+                and not _is_parameter_marker(t))
+
+    kept = [i for i in current_top if _is_kept(i)]
+    kept_test_ids = {i.test_id for i in kept}
+
+    # Tests already covered inside kept panels can't be added standalone
+    # (same guard as create_order / update_order).
+    covered_ids = set(kept_test_ids)
+    for i in kept:
+        for c in i.children:
+            covered_ids.add(c.test_id)
+
+    to_add = []
+    conflicts = []
+    for tid in incoming_ids:
+        if tid in kept_test_ids:
+            continue
+        t = all_incoming.get(tid)
+        if t is None or not getattr(t, 'is_active', True) or _is_parameter_marker(t):
+            continue
+        if tid in covered_ids:
+            owner = next((i.test.name for i in kept
+                          if any(c.test_id == tid for c in i.children)), None)
+            conflicts.append((t.name, owner or 'this order'))
+            continue
+        to_add.append(t)
+
+    if conflicts:
+        lines = ['<b>Cannot update order.</b> These tests are already included in a selected package:']
+        for tst, pkg in conflicts:
+            lines.append(f'<br>&bull; <b>{tst}</b> is inside <b>{pkg}</b>')
+        lines.append('<br>Please remove the duplicate tests and try again.')
+        return False, ' '.join(lines)
+
+    # Remove top-level items no longer in the basket (blocked when results exist)
+    for item in current_top:
+        if _is_kept(item):
+            continue
+        if item.has_result:
+            return False, (f'Cannot remove "{item.test.name if item.test else item.id}" '
+                           f'— it already has a result.')
+        db.session.delete(item)
+
+    db.session.flush()
+
+    # Refresh per-item snapshot fields on kept rows from the submitted
+    # per-test inputs (reporting_date_{tid}, sample_type_{tid}, company_rate_{tid})
+    for item in kept:
+        tid = item.test_id
+        rpt = (form.get(f'reporting_date_{tid}') or '').strip()
+        if rpt:
+            try:
+                item.reporting_date = datetime.strptime(
+                    rpt.replace('T', ' ')[:16], '%Y-%m-%d %H:%M')
+            except (ValueError, TypeError):
+                pass
+        st = (form.get(f'sample_type_{tid}') or '').strip()
+        if st:
+            item.sample_type = st
+        cr = (form.get(f'company_rate_{tid}') or '').strip()
+        if cr:
+            try:
+                item.company_rate = float(cr)
+            except (ValueError, TypeError):
+                pass
+
+    # Add new tests — identical records to create_order
+    for t in to_add:
+        extras = _item_extras(form, t.id)
+        comp_rate = _company_rate(form, t.id, t.price)
+        if t.is_panel:
+            parent = OrderItem(order_id=order.id, test_id=t.id, price=t.price,
+                               company_rate=comp_rate,
+                               parent_item_id=None, sort_order=0, **extras)
+            db.session.add(parent)
+            db.session.flush()
+            for idx, param in enumerate(t.get_parameters()):
+                db.session.add(OrderItem(order_id=order.id, test_id=param.id, price=0.0,
+                                         parent_item_id=parent.id, sort_order=idx))
+        else:
+            db.session.add(OrderItem(order_id=order.id, test_id=t.id, price=t.price,
+                                     company_rate=comp_rate,
+                                     parent_item_id=None, sort_order=0, **extras))
+    db.session.flush()
+    # Drop deleted items from the loaded collection so later
+    # top_level_items / recompute_total see post-delete state.
+    db.session.expire(order, ['items'])
+
+    # ---------- 3. Order metadata ----------
+    ref = (form.get('referred_by') or '').strip()
+    if ref:
+        try:
+            order.doctor_id = int(ref)
+            order.referred_by_name = None
+        except (ValueError, TypeError):
+            order.referred_by_name = ref
+            try:
+                upsert_referral(ref)
+            except Exception:
+                pass
+    elif 'referred_by' in form:
+        order.referred_by_name = None
+
+    company_id_raw = form.get('company_id') or ''
+    try:
+        order.company_id = int(company_id_raw) if company_id_raw else None
+    except (ValueError, TypeError):
+        order.company_id = None
+    order.company_name = (form.get('company_name') or '').strip() or None
+
+    sample_date_str = form.get('sample_date') or ''
+    if sample_date_str:
+        try:
+            order.sample_collected_at = datetime.strptime(
+                sample_date_str.replace('T', ' ')[:16], '%Y-%m-%d %H:%M')
+        except (ValueError, TypeError):
+            pass
+    if 'notes' in form:
+        order.notes = (form.get('notes') or '').strip() or None
+
+    # ---------- 4. Discount (same rules as create_order / update_order) ----------
+    dtype = (form.get('discount_type') or 'amount').strip()
+    if dtype not in ('amount', 'percent'):
+        dtype = 'amount'
+    order.discount_type = dtype
+    order.discount_reason = (form.get('discount_reason') or '').strip() or None
+    if dtype == 'percent':
+        try:
+            order.discount_percent = max(0.0, min(100.0, float(form.get('discount_percent') or 0)))
+            order.discount_amount = 0.0
+        except (ValueError, TypeError):
+            order.discount_percent = 0.0
+    else:
+        try:
+            order.discount_amount = round_money(float(form.get('discount_amount') or 0))
+            order.discount_percent = 0.0
+        except (ValueError, TypeError):
+            order.discount_amount = 0.0
+
+    from modules.orders.discounts import apply_discounts
+    apply_discounts(order)
+
+    from modules.orders.rate_resolver import resolve_rate_for_order
+    _rate_pct, _comm_pct = resolve_rate_for_order(order)
+    if _rate_pct > 0:
+        for it in order.top_level_items:
+            base = float(it.price or 0.0)
+            disc = round(base * (_rate_pct / 100.0), 2)
+            it.applied_discount_pct = _rate_pct
+            it.applied_discount_amount = disc
+            it.discount_source = 'rate_category'
+
+    order.recompute_total()
+
+    # ---------- 5. Payment — payment_amount is the cumulative received
+    # target; only the delta over what's already recorded becomes a
+    # new Payment row (prevents double-counting on re-save). ----------
+    try:
+        pay_target = round_money(float(form.get('payment_amount') or 0))
+    except (ValueError, TypeError):
+        pay_target = 0.0
+    extra = round_money(pay_target - (order.paid_amount or 0.0))
+    if extra > 0.001:
+        method = (form.get('payment_method') or PaymentMethod.CASH).strip()
+        if method not in PaymentMethod.CHOICES:
+            method = PaymentMethod.CASH
+        db.session.add(Payment(
+            order_id=order.id,
+            amount=extra,
+            method=method,
+            reference=(form.get('payment_reference') or '').strip() or None,
+            notes='Recorded via order edit',
+            received_by_id=user.id if user else None,
+        ))
+        order.paid = order.is_fully_paid
+
+    # ---------- 6. Status — new work needs a fresh sample, so the order
+    # re-enters at PENDING ("Sample To Come") and walks the standard
+    # collection → received → in-process pipeline again. Item-level
+    # status stays 'pending', exactly like /orders/new registration. ----------
+    if to_add and order.status != OrderStatus.PENDING:
+        order.status = OrderStatus.PENDING
+        order.reported_at = None
+        order.reported_by_id = None
+
+    # ---------- 7. Lock again if admin had unlocked and no results now exist ----------
+    if order.edit_unlocked and not order.has_any_results:
+        order.edit_unlocked = False
+        order.edit_unlocked_at = None
+        order.edit_unlocked_by_id = None
+
+    db.session.commit()
+    log_action('update', 'order', order.id,
+               f'Edited order {order.order_code} (full form)')
     return True, None
 
 

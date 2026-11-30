@@ -92,18 +92,47 @@
 
       <section class="tf-section">
         <h2>Report Footnotes</h2>
+        <div class="rt-toolbar" id="rtToolbar">
+          <button type="button" data-cmd="bold" title="Bold"><i class="bi bi-type-bold"></i></button>
+          <button type="button" data-cmd="italic" title="Italic"><i class="bi bi-type-italic"></i></button>
+          <button type="button" data-cmd="underline" title="Underline"><i class="bi bi-type-underline"></i></button>
+          <span class="rt-sep"></span>
+          <button type="button" data-cmd="insertUnorderedList" title="Bulleted list"><i class="bi bi-list-ul"></i></button>
+          <button type="button" data-cmd="insertOrderedList" title="Numbered list"><i class="bi bi-list-ol"></i></button>
+          <span class="rt-sep"></span>
+          <button type="button" data-cmd="justifyLeft" title="Align left"><i class="bi bi-text-left"></i></button>
+          <button type="button" data-cmd="justifyCenter" title="Align center"><i class="bi bi-text-center"></i></button>
+          <button type="button" data-cmd="justifyRight" title="Align right"><i class="bi bi-text-right"></i></button>
+          <span class="rt-sep"></span>
+          <select id="rtFontSize" title="Text size">
+            <option value="">Size</option>
+            <option value="2">Small</option>
+            <option value="3">Normal</option>
+            <option value="5">Large</option>
+          </select>
+          <button type="button" data-cmd="rtTab" title="Insert tab spacing"><i class="bi bi-arrow-right"></i> Tab</button>
+          <button type="button" data-cmd="rtKV" title="Insert key-value row"><i class="bi bi-table"></i> Row</button>
+          <button type="button" data-cmd="rtClear" title="Clear formatting"><i class="bi bi-eraser"></i></button>
+        </div>
+        <p class="rt-hint">Formatting applies to the footnote box you last clicked. Bold, italic, lists, alignment, sizes and key-value rows are preserved on reports.</p>
         <div class="tf-grid">
           <div class="tf-field" style="grid-column: span 3;">
             <label>Default Remarks / Clinical Note</label>
-            <textarea name="default_remarks" rows="3">{{ form.get('default_remarks') if form else (test.default_remarks if test else '') }}</textarea>
+            <input type="hidden" name="default_remarks" value="{{ form.get('default_remarks') if form else (test.default_remarks if test else '') }}">
+            <div class="rt-editor" data-field="default_remarks" contenteditable="true"
+                 data-placeholder="e.g. Please correlate clinically.">{{ (form.get('default_remarks') if form else (test.default_remarks if test else '')) | footnote_html }}</div>
           </div>
           <div class="tf-field" style="grid-column: span 3;">
             <label>Methodology / Instrument Note</label>
-            <textarea name="methodology_note" rows="3">{{ form.get('methodology_note') if form else (test.methodology_note if test else '') }}</textarea>
+            <input type="hidden" name="methodology_note" value="{{ form.get('methodology_note') if form else (test.methodology_note if test else '') }}">
+            <div class="rt-editor" data-field="methodology_note" contenteditable="true"
+                 data-placeholder="e.g. Methodology: Test were conducted Using E-CLIA Technology.">{{ (form.get('methodology_note') if form else (test.methodology_note if test else '')) | footnote_html }}</div>
           </div>
           <div class="tf-field" style="grid-column: span 3;">
             <label>Interpretation / Reference Guide</label>
-            <textarea name="interpretation_note" rows="8">{{ form.get('interpretation_note') if form else (test.interpretation_note if test else '') }}</textarea>
+            <input type="hidden" name="interpretation_note" value="{{ form.get('interpretation_note') if form else (test.interpretation_note if test else '') }}">
+            <div class="rt-editor rt-editor-tall" data-field="interpretation_note" contenteditable="true"
+                 data-placeholder="Multi-line reference text shown on reports.">{{ (form.get('interpretation_note') if form else (test.interpretation_note if test else '')) | footnote_html }}</div>
           </div>
         </div>
       </section>
@@ -138,6 +167,7 @@
         <h2>Internal Notes</h2>
         <div class="tf-field">
           <textarea name="description" rows="2">{{ form.description if form else (test.description if test else '') }}</textarea>
+          <small class="tf-help">Staff-only internal lab note — never printed on patient reports or bills.</small>
         </div>
       </section>
 
@@ -160,10 +190,224 @@
   (function(){
     var cb = document.getElementById('is_outsourced');
     var wrap = document.getElementById('outFields');
-    if(!cb || !wrap) return;
-    function sync(){ wrap.style.display = cb.checked ? '' : 'none'; }
-    cb.addEventListener('change', sync);
-    sync();
+    if(cb && wrap){
+      function sync(){ wrap.style.display = cb.checked ? '' : 'none'; }
+      cb.addEventListener('change', sync);
+      sync();
+    }
+  })();
+
+  // ===== Shared rich-text toolbar for Report Footnotes =====
+  (function(){
+    var editors = Array.prototype.slice.call(document.querySelectorAll('.rt-editor'));
+    if(!editors.length) return;
+    var active = editors[0];
+    var inputs = {};
+    var savedRange = null;
+
+    function syncEditor(ed){
+      var name = ed.getAttribute('data-field');
+      var inp = inputs[name];
+      if(inp) inp.value = ed.innerHTML;
+    }
+    editors.forEach(function(ed){
+      var name = ed.getAttribute('data-field');
+      var inp = document.querySelector('input[name="' + name + '"]');
+      if(inp) inputs[name] = inp;
+      ed.addEventListener('input', function(){ syncEditor(ed); });
+      ed.addEventListener('blur', function(){ syncEditor(ed); });
+      ed.addEventListener('focus', function(){ active = ed; });
+    });
+
+    var form = document.querySelector('form.tf-form');
+    if(form) form.addEventListener('submit', function(){
+      editors.forEach(syncEditor);
+    });
+
+    // --- Selection save/restore (keeps range while <select> is open) ---
+    function saveRange(){
+      var s = window.getSelection();
+      if(s && s.rangeCount){
+        try { savedRange = s.getRangeAt(0).cloneRange(); } catch(e){}
+      }
+    }
+    function restoreRange(){
+      if(!savedRange) return;
+      var s = window.getSelection();
+      if(!s) return;
+      s.removeAllRanges();
+      try { s.addRange(savedRange); } catch(e){}
+    }
+
+    function currentBlock(){
+      var s = window.getSelection();
+      if(!s || !s.rangeCount || !active) return null;
+      var node = s.anchorNode;
+      if(node && node.nodeType === 3) node = node.parentNode;
+      return node ? node.closest('div,p,li,td,th,blockquote') : null;
+    }
+
+    // --- Active-state highlighting on B/I/U ---
+    var stateBtns = {};
+    function updateStates(){
+      if(!active || !document.activeElement ||
+         (document.activeElement !== active &&
+          document.activeElement.tagName !== 'SELECT')) return;
+      [['bold','B'],['italic','I'],['underline','U']].forEach(function(pair){
+        var btn = stateBtns[pair[0]];
+        if(!btn) return;
+        var on = false;
+        try { on = document.queryCommandState(pair[1]); } catch(e){}
+        btn.classList.toggle('rt-on', !!on);
+      });
+    }
+    document.addEventListener('selectionchange', updateStates);
+    editors.forEach(function(ed){
+      ed.addEventListener('keyup', updateStates);
+      ed.addEventListener('mouseup', updateStates);
+    });
+
+    function exec(cmd, val){
+      if(!active) return;
+      restoreRange();
+      active.focus();
+      try { document.execCommand('styleWithCSS', false); } catch(e){}
+      document.execCommand(cmd, false, val);
+      syncEditor(active);
+      updateStates();
+    }
+
+    // Explicit px font sizes via <span style="font-size:.."> (no <font> tags).
+    function applySize(px){
+      if(!active) return;
+      restoreRange();
+      active.focus();
+      var sel = window.getSelection();
+      if(!sel || !sel.rangeCount) return;
+      var range = sel.getRangeAt(0);
+      if(range.collapsed){
+        // Wrap the current block's content so the size visibly applies.
+        var blk = currentBlock();
+        if(!blk) return;
+        range.selectNodeContents(blk);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      var span = null;
+      try {
+        span = document.createElement('span');
+        span.style.fontSize = px;
+        range.surroundContents(span);
+      } catch(e) {
+        try {
+          var frag = range.extractContents();
+          span = document.createElement('span');
+          span.style.fontSize = px;
+          span.appendChild(frag);
+          range.insertNode(span);
+        } catch(e2) { return; }
+      }
+      // Place caret after the inserted span.
+      try {
+        var nr = document.createRange();
+        nr.setStartAfter(span);
+        nr.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(nr);
+      } catch(e){}
+      syncEditor(active);
+      updateStates();
+    }
+
+    // Insert a flex key-value row (Label / Value columns).
+    function insertKV(){
+      exec('insertHTML',
+        '<div style="display:flex; gap:16px; margin:2px 0;">' +
+        '<span style="min-width:160px; font-weight:600;">Label:</span>' +
+        '<span>Value</span></div><p><br></p>');
+    }
+
+    // Tab -> clean 40px indent spacer inside the editor (never moves focus).
+    function insertTab(){
+      exec('insertHTML',
+        '<span style="display:inline-block; width:40px;"></span>');
+    }
+
+    // Clear formatting: selection -> plain text; collapsed -> whole box.
+    function clearFormatting(){
+      if(!active) return;
+      restoreRange();
+      active.focus();
+      var sel = window.getSelection();
+      var didSelection = false;
+      if(sel && sel.rangeCount){
+        var r = sel.getRangeAt(0);
+        if(!r.collapsed){
+          try {
+            var frag = r.extractContents();
+            var tmp = document.createElement('div');
+            tmp.appendChild(frag);
+            var txt = tmp.textContent || '';
+            r.insertNode(document.createTextNode(txt));
+            didSelection = true;
+          } catch(e){}
+        }
+      }
+      if(!didSelection){
+        var t = active.innerHTML
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<[^>]+>/g, '')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        active.innerHTML = t
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>');
+      }
+      syncEditor(active);
+      updateStates();
+    }
+
+    var toolbar = document.getElementById('rtToolbar');
+    if(toolbar){
+      toolbar.querySelectorAll('[data-cmd]').forEach(function(btn){
+        var c = btn.getAttribute('data-cmd');
+        if(c === 'bold') stateBtns.bold = btn;
+        if(c === 'italic') stateBtns.italic = btn;
+        if(c === 'underline') stateBtns.underline = btn;
+        // Keep the editor selection intact when clicking toolbar buttons.
+        btn.addEventListener('mousedown', function(e){ e.preventDefault(); });
+        btn.addEventListener('click', function(){
+          if(c === 'rtClear'){ clearFormatting(); return; }
+          if(c === 'rtTab'){ insertTab(); return; }
+          if(c === 'rtKV'){ insertKV(); return; }
+          exec(c);
+        });
+      });
+    }
+
+    var sizeSel = document.getElementById('rtFontSize');
+    if(sizeSel){
+      // Save the editor range before the dropdown steals focus.
+      sizeSel.addEventListener('mousedown', saveRange);
+      sizeSel.addEventListener('focus', saveRange);
+      sizeSel.addEventListener('change', function(){
+        var px = { '2': '11px', '3': '13px', '5': '16px' }[sizeSel.value];
+        if(px) applySize(px);
+        sizeSel.value = '';
+        sizeSel.blur();
+      });
+    }
+
+    // Keyboard Tab inside an editor inserts an indent instead of leaving.
+    editors.forEach(function(ed){
+      ed.addEventListener('keydown', function(e){
+        if(e.key === 'Tab'){
+          e.preventDefault();
+          active = ed;
+          insertTab();
+        }
+      });
+    });
   })();
 </script>
 {% endblock %}
@@ -284,6 +528,69 @@
   [data-bs-theme="dark"] .tf-field select,
   [data-bs-theme="dark"] .tf-field textarea { border-color: #000; }
   .tf-field textarea { resize: vertical; min-height: 64px;  }
+
+  /* ===== Rich-text footnote editors ===== */
+  .rt-toolbar {
+    position: sticky; top: 6px; z-index: 20;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+    padding: 5px 7px;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  .rt-toolbar button,
+  .rt-toolbar select {
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-radius: 5px;
+    min-width: 28px; height: 26px;
+    padding: 0 7px;
+    font-size: 0.78rem; font-weight: 600;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .rt-toolbar button:hover,
+  .rt-toolbar select:hover { background: var(--bs-tertiary-bg); }
+  .rt-toolbar button.rt-on {
+    background: var(--brand-primary); color: #fff;
+    border-color: var(--brand-primary);
+  }
+  .rt-toolbar .rt-sep { width: 1px; height: 18px; background: var(--bs-border-color); margin: 0 3px; }
+  .rt-hint { font-size: 0.74rem; color: var(--bs-secondary-color); margin: 0 0 8px; }
+  .rt-editor {
+    width: 100%;
+    min-height: 64px;
+    padding: 8px 11px;
+    border: 2px solid #1a1a1a;
+    border-radius: 6px;
+    background: #fdf5ff;
+    color: var(--bs-body-color);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    box-sizing: border-box;
+    outline: none;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .rt-editor-tall { min-height: 150px; }
+  .rt-editor:empty::before {
+    content: attr(data-placeholder);
+    color: #adb5bd;
+    pointer-events: none;
+  }
+  .rt-editor:focus { border-color: var(--brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 16%, transparent); }
+  .rt-editor ul { list-style-type: disc; padding-left: 1.5rem; margin: 4px 0; }
+  .rt-editor ol { list-style-type: decimal; padding-left: 1.5rem; margin: 4px 0; }
+  .rt-editor li { margin: 1px 0; }
+  .rt-editor table { border-collapse: collapse; margin: 4px 0; }
+  .rt-editor td, .rt-editor th { border: 1px solid #ccc; padding: 2px 8px; }
+  .rt-editor div[style*="flex"] { margin: 3px 0; }
+  [data-bs-theme="dark"] .rt-editor { background: #241a2c; color: #e8eaee; border-color: #000; }
+  .tf-help { font-size: 0.76rem; color: var(--bs-secondary-color); margin-top: 3px; display: block; }
   .tf-field input:focus,
   .tf-field select:focus,
   .tf-field textarea:focus {

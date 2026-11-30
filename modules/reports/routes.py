@@ -83,6 +83,10 @@ def index():
 
     items = query.order_by(OrderItem.id.desc()).all()
 
+    # '**'-prefixed parameter/section markers are never reportable line items
+    items = [i for i in items
+             if i.test is not None and not (i.test.name or '').startswith('**')]
+
     # Filter by verify status
     if status == 'approved':
         items = [i for i in items if i.is_verified]

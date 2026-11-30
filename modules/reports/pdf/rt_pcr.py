@@ -585,15 +585,18 @@ def _pcr_section(item, order, content_width=None):
                 .replace('\r\n', '\n').replace('\r', '\n')
                 .replace('\n', '<br/>'))
 
-    footnote_parts = []
-    if getattr(test, 'default_remarks', None):
-        footnote_parts.append('<b>Default Remarks:</b><br/>' + _fn_html(test.default_remarks))
-    if getattr(test, 'methodology_note', None):
-        footnote_parts.append('<b>Methodology:</b><br/>' + _fn_html(test.methodology_note))
-    if getattr(test, 'interpretation_note', None):
-        footnote_parts.append('<b>Interpretation:</b><br/>' + _fn_html(test.interpretation_note))
-    if footnote_parts:
-        _plain_section('Report Footnotes', '<br/><br/>'.join(footnote_parts))
+    from .rt_helpers import footnote_blocks_for, footnote_paragraphs
+    _fn_paras = footnote_paragraphs(
+        footnote_blocks_for(test), footnote_style) if test else []
+    if _fn_paras:
+        flow.append(Spacer(1, 4 * mm))
+        flow.append(HRFlowable(width='100%', thickness=0.8,
+                               color=primary,
+                               spaceBefore=1, spaceAfter=2))
+        flow.append(Paragraph('<u><b>Report Footnotes:</b></u>', section_head))
+        flow.append(Spacer(1, 1.5 * mm))
+        flow.extend(_fn_paras)
+        flow.append(Spacer(1, 3 * mm))
 
     cat = getattr(test, 'category_ref', None)
     cat_note = (getattr(cat, 'report_note', '') or '').strip() if cat else ''

@@ -132,7 +132,22 @@ tr.dept-note-row td {
 }
 .fn-block { margin: 2px 0 5px; }
 .fn-block strong { color: #212529; }
-.fn-text { white-space: pre-line; }
+.fn-text { white-space: pre-wrap; tab-size: 8; }
+.fn-text b, .fn-text strong { font-weight: 700; }
+.fn-text i, .fn-text em { font-style: italic; }
+.fn-text u, .fn-text ins { text-decoration: underline; }
+.fn-text s, .fn-text strike, .fn-text del { text-decoration: line-through; }
+.fn-text font[size="1"], .fn-text font[size="2"] { font-size: 0.85em; }
+.fn-text font[size="4"], .fn-text font[size="5"],
+.fn-text font[size="6"], .fn-text font[size="7"] { font-size: 1.3em; }
+.fn-text table { border-collapse: collapse; margin: 3px 0; }
+.fn-text td, .fn-text th { border: 1px solid #dee2e6; padding: 1px 6px; }
+.fn-text ul { list-style-type: disc; margin: 3px 0; padding-left: 1.5rem; }
+.fn-text ol { list-style-type: decimal; margin: 3px 0; padding-left: 1.5rem; }
+.fn-text li { margin: 1px 0; }
+.fn-text p { margin: 2px 0; }
+.fn-text div[style*="flex"] { display: flex; gap: 16px; margin: 2px 0; }
+.fn-text span[style*="min-width"] { min-width: 160px; font-weight: 600; }
 .dept-note {
   border-left: 3px solid #198754;
 }
@@ -344,14 +359,14 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
 
   {% macro footnote_blocks(test) %}
     {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
-      {% if test.default_remarks %}
-      <div class="fn-block"><strong>Default Remarks:</strong><div class="fn-text">{{ test.default_remarks }}</div></div>
+      {% if test.interpretation_note %}
+      <div class="fn-block"><strong>Interpretation:</strong><div class="fn-text">{{ test.interpretation_note | footnote_html }}</div></div>
       {% endif %}
       {% if test.methodology_note %}
-      <div class="fn-block"><strong>Methodology:</strong><div class="fn-text">{{ test.methodology_note }}</div></div>
+      <div class="fn-block"><strong>Methodology:</strong><div class="fn-text">{{ test.methodology_note | footnote_html }}</div></div>
       {% endif %}
-      {% if test.interpretation_note %}
-      <div class="fn-block"><strong>Interpretation:</strong><div class="fn-text">{{ test.interpretation_note }}</div></div>
+      {% if test.default_remarks %}
+      <div class="fn-block"><strong>Default Remarks:</strong><div class="fn-text">{{ test.default_remarks | footnote_html }}</div></div>
       {% endif %}
     {% endif %}
   {% endmacro %}

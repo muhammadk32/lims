@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}New Registration — Reception{% endblock %}
+{% block title %}{% if edit_order %}Edit Order — {{ edit_order.order_code }}{% else %}New Registration — Reception{% endif %}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/reception.css') }}">
@@ -232,12 +232,23 @@ table[class$="-table"] tbody td {
 
   <div class="rec-header">
     <div>
+      {% if edit_order %}
+      <h3><i class="bi bi-pencil-square"></i> EDIT ORDER — Lab # {{ edit_order.order_code }}</h3>
+      <p>Edit mode — patient, tests, discount, payment</p>
+      {% else %}
       <h3><i class="bi bi-person-plus"></i> New Patient Registration</h3>
       <p>Reception desk — patient, tests, discount, payment</p>
+      {% endif %}
     </div>
+    {% if edit_order %}
+    <a href="{{ url_for('orders.view_order', order_id=edit_order.id) }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-x-lg"></i> Close
+    </a>
+    {% else %}
     <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm">
       <i class="bi bi-x-lg"></i> Close
     </a>
+    {% endif %}
   </div>
 
   <form method="POST" id="orderForm" autocomplete="off" enctype="multipart/form-data">
@@ -663,12 +674,21 @@ table[class$="-table"] tbody td {
     </div>{# /rec-grid #}
 
     <div class="rec-actions">
+      {% if edit_order %}
+      <a href="{{ url_for('orders.view_order', order_id=edit_order.id) }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-x-lg"></i> Cancel
+      </a>
+      <button type="submit" class="btn btn-success btn-sm" id="submitBtn" disabled>
+        <i class="bi bi-check-lg"></i> Save Changes
+      </button>
+      {% else %}
       <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-x-lg"></i> Cancel
       </a>
       <button type="submit" class="btn btn-success btn-sm" id="submitBtn" disabled>
         <i class="bi bi-check-lg"></i> Register Patient
       </button>
+      {% endif %}
     </div>
 
   </form>
@@ -689,6 +709,12 @@ table[class$="-table"] tbody td {
     tests: {{ prefill_tests|tojson }}
   };
 </script>
+{% if edit_order %}
+<script>
+  window.__EDIT_MODE = true;
+  window.__EDIT_DATA = {{ edit_data|tojson }};
+</script>
+{% endif %}
 {% endblock %}
 
 

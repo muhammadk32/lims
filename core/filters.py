@@ -43,3 +43,11 @@ def register_filters(app):
         symbol = app.config.get('APP_CURRENCY', '') or ''
         formatted = f'{num:,.{decimals}f}'
         return f'{symbol} {formatted}' if symbol else formatted
+
+    @app.template_filter('footnote_html')
+    def _footnote_html_filter(value):
+        """Render a report-footnote field: sanitized rich-text HTML, or
+        escaped plain text with newlines -> <br>. Safe for |safe contexts."""
+        from markupsafe import Markup
+        from core.footnote_html import footnote_to_display_html
+        return Markup(footnote_to_display_html(value))

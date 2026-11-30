@@ -11,6 +11,7 @@ from .models import (Test, TestCategory, TestReferenceRange, TestParameter,
 from . import services as svc
 from core.decorators import permission_required
 from core.audit import log_action
+from core.footnote_html import sanitize_footnote_html
 
 
 # ---------- Helpers ----------
@@ -525,9 +526,9 @@ def new_test():
             normal_range=request.form.get('normal_range', '').strip() or None,
             unit=request.form.get('unit', '').strip() or None,
             description=request.form.get('description', '').strip() or None,
-            default_remarks=request.form.get('default_remarks', '').strip() or None,
-            methodology_note=request.form.get('methodology_note', '').strip() or None,
-            interpretation_note=request.form.get('interpretation_note', '').strip() or None,
+            default_remarks=sanitize_footnote_html(request.form.get('default_remarks', '')) or None,
+            methodology_note=sanitize_footnote_html(request.form.get('methodology_note', '')) or None,
+            interpretation_note=sanitize_footnote_html(request.form.get('interpretation_note', '')) or None,
             turnaround_hours=request.form.get('turnaround_hours', type=int) or 24,
             is_outsourced=bool(request.form.get('is_outsourced')),
             is_panel=is_panel,
@@ -598,9 +599,9 @@ def edit_test(test_id):
         test.normal_range = request.form.get('normal_range', '').strip() or None
         test.unit = request.form.get('unit', '').strip() or None
         test.description = request.form.get('description', '').strip() or None
-        test.default_remarks = request.form.get('default_remarks', '').strip() or None
-        test.methodology_note = request.form.get('methodology_note', '').strip() or None
-        test.interpretation_note = request.form.get('interpretation_note', '').strip() or None
+        test.default_remarks = sanitize_footnote_html(request.form.get('default_remarks', '')) or None
+        test.methodology_note = sanitize_footnote_html(request.form.get('methodology_note', '')) or None
+        test.interpretation_note = sanitize_footnote_html(request.form.get('interpretation_note', '')) or None
         test.turnaround_hours = request.form.get('turnaround_hours', type=int) or 24
         test.sample_type = request.form.get('sample_type', '').strip() or None
         test.is_outsourced = bool(request.form.get('is_outsourced'))

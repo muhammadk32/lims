@@ -647,7 +647,9 @@
         '<td>' + esc(t.sample_type || '—') + '</td>' +
         '<td class="num">' + fmt(t.price) + '</td>' +
         '<td class="num">' + fmt(t.company_rate || 0) + '</td>' +
-        '<td class="center"><button type="button" class="si-remove" data-idx="' + idx + '"><i class="bi bi-x-lg"></i></button></td>';
+        '<td class="center">' + (t.locked
+          ? '<span class="badge bg-secondary" title="Result already entered — cannot be removed" style="font-size:0.7rem;white-space:nowrap;"><i class="bi bi-lock-fill"></i> Locked</span>'
+          : '<button type="button" class="si-remove" data-idx="' + idx + '"><i class="bi bi-x-lg"></i></button>') + '</td>';
       body.appendChild(tr);
     });
 
@@ -960,7 +962,119 @@
     // Do NOT pre-select tests on revisit. Reception picks fresh.
   })();
 
+  /* ======================== EDIT MODE PREFILL ======================== */
+  function prefillEditMode() {
+    var data = window.__EDIT_DATA;
+    if (!window.__EDIT_MODE || !data) return;
+
+    var p = data.patient || {};
+    var m = data.meta || {};
+
+    function setField(name, value) {
+      if (value === undefined || value === null || value === '') return;
+      var el = document.querySelector('[name="' + name + '"]');
+      if (!el) el = document.getElementById('fld_' + name);
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!value;
+      else el.value = value;
+    }
+    function setId(id, value) {
+      if (value === undefined || value === null || value === '') return;
+      var el = document.getElementById(id);
+      if (el) el.value = value;
+    }
+
+    // ---- Patient link + badge ----
+    var pidInput = document.getElementById('patientIdInput');
+    if (pidInput && p.id) pidInput.value = p.id;
+    state.selectedPatient = p.id ? { id: p.id, full_name: p.name } : null;
+    var badge = document.getElementById('patientBadge');
+    if (badge) {
+      badge.textContent = 'Existing';
+      badge.className = 'badge bg-success';
+    }
+    var newForm = document.getElementById('newPatientForm');
+    if (newForm) newForm.style.display = '';
+    var selectedBox = document.getElementById('selectedPatientBox');
+    if (selectedBox) selectedBox.style.display = 'none';
+
+    // ---- Patient fields (order snapshot values) ----
+    setField('patient_name', p.name);
+    setField('patient_phone', p.phone);
+    setField('phone', p.phone);
+    setField('patient_email', p.email);
+    setField('email', p.email);
+    setField('patient_address', p.address);
+    setField('address', p.address);
+    setField('gender', p.gender);
+    setField('patient_gender', p.gender);
+    setField('blood_group', p.blood_group);
+    setField('patient_blood_group', p.blood_group);
+    setField('marital_status', p.marital_status);
+    setField('mrn', p.mrn);
+    setField('patient_mr_no', p.mrn);
+    setField('patient_cnic', p.cnic);
+    setField('patient_father_husband', p.father_husband);
+    setField('date_of_birth', p.dob);
+
+    if ($ageValue && p.age_value != null) {
+      $ageValue.value = p.age_value;
+      if ($ageUnit && p.age_unit) $ageUnit.value = p.age_unit;
+      $ageValue.dispatchEvent(new Event('input', { bubbles: true }));
+      $ageUnit.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if ($ageValue && p.age) {
+      $ageValue.value = p.age;
+      if ($ageUnit) $ageUnit.value = 'years';
+      $ageValue.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // ---- Order metadata ----
+    setField('company_name', m.company_name);
+    setField('laboratoryInput', m.company_name);
+    setId('laboratoryId', m.company_id);
+    setField('referred_by', m.referred_by);
+    setField('referralInput', m.referred_by);
+    setField('notes', m.notes);
+    setField('urgent', m.urgent ? 1 : '');
+
+    // Registration Date is readonly and server-rendered from `now`
+    // (route passes the order's sample_collected_at) — nothing to set.
+
+    // ---- Billing ----
+    setId('discountPercentInput', m.discount_percent);
+    setId('discountAmountInput', m.discount_amount);
+    setField('discount_reason', m.discount_reason);
+    setId('discountType', m.discount_type);
+    setId('paymentAmount', m.paid_amount);
+    setId('paymentMethod', m.payment_method);
+    setId('paymentReference', m.payment_reference);
+
+    // ---- Basket: existing tests (locked rows keep their lock badge) ----
+    (data.tests || []).forEach(function (t) {
+      state.selectedTests.push({
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        price: Number(t.price) || 0,
+        is_panel: !!t.is_panel,
+        parameter_count: t.parameter_count || 0,
+        sample_type: t.sample_type || '',
+        reporting_date: t.reporting_date || '',
+        company_rate: t.company_rate !== '' && t.company_rate != null ? Number(t.company_rate) : null,
+        is_outsourced: !!t.is_outsourced,
+        max_discount_percent: (t.max_discount_percent != null) ? Number(t.max_discount_percent) : null,
+        locked: !!t.locked,
+        order_item_id: t.order_item_id,
+      });
+    });
+
+    renderSelectedTests();
+    updateBilling();
+    updateSubmitState();
+  }
+
   /* ======================== INIT ======================== */
+  prefillEditMode();
   updateBilling();
 
   setTimeout(function () {
@@ -1004,7 +1118,7 @@ window.addEventListener('DOMContentLoaded', function () {
   if (!$modal) return;
 
   const params = new URLSearchParams(window.location.search);
-  if (!params.get('patient_id') && !params.get('revisit_from')) {
+  if (!params.get('patient_id') && !params.get('revisit_from') && !window.__EDIT_MODE) {
     const m = new bootstrap.Modal($modal, { backdrop: 'static', keyboard: false });
     m.show();
     // Focus search input after the modal finishes showing

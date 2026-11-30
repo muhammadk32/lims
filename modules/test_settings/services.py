@@ -6,6 +6,7 @@ from sqlalchemy import func
 
 from extensions import db
 from modules.tests import Test, TestCategory, PanelParameter
+from core.footnote_html import sanitize_footnote_html
 
 
 # ============================================================
@@ -162,9 +163,9 @@ def create_panel(form):
         category_id=int(cat_id) if cat_id else None,
         price=price_val,
         description=description or None,
-        default_remarks=(form.get('default_remarks') or '').strip() or None,
-        methodology_note=(form.get('methodology_note') or '').strip() or None,
-        interpretation_note=(form.get('interpretation_note') or '').strip() or None,
+        default_remarks=sanitize_footnote_html(form.get('default_remarks')) or None,
+        methodology_note=sanitize_footnote_html(form.get('methodology_note')) or None,
+        interpretation_note=sanitize_footnote_html(form.get('interpretation_note')) or None,
         is_panel=True,
         is_active=True,
         result_format='panel',
@@ -198,9 +199,9 @@ def update_panel(panel, form):
     panel.category_id = int(cat_id) if cat_id else None
     panel.price = price_val
     panel.description = description or None
-    panel.default_remarks = (form.get('default_remarks') or '').strip() or None
-    panel.methodology_note = (form.get('methodology_note') or '').strip() or None
-    panel.interpretation_note = (form.get('interpretation_note') or '').strip() or None
+    panel.default_remarks = sanitize_footnote_html(form.get('default_remarks')) or None
+    panel.methodology_note = sanitize_footnote_html(form.get('methodology_note')) or None
+    panel.interpretation_note = sanitize_footnote_html(form.get('interpretation_note')) or None
     panel.is_active = bool(form.get('is_active', True))
 
     PanelParameter.query.filter_by(panel_id=panel.id).delete()

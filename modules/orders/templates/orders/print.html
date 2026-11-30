@@ -490,6 +490,7 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
     </thead>
     <tbody>
       {% for item in order.top_level_items %}
+        {% if item.test is not none and not (item.test.name or '').startswith('**') %}
         {% set report_dt = order.created_at + timedelta(hours=(item.test.turnaround_hours or 24)) %}
         <tr>
           <td class="test-name">
@@ -501,6 +502,7 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
           <td>{{ report_dt.strftime('%d-%b-%Y') }}</td>
           <td class="num">{{ '%.0f'|format(item.price) }}</td>
         </tr>
+        {% endif %}
       {% endfor %}
 
       <tr class="summary-row">
@@ -553,6 +555,7 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
   <div class="bill-title lab">LAB BILL</div>
 
   {% for item in order.top_level_items %}
+    {% if item.test is not none and not (item.test.name or '').startswith('**') %}
     {% set report_dt = order.created_at + timedelta(hours=(item.test.turnaround_hours or 24)) %}
 
     <div class="lab-section">
@@ -590,6 +593,7 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
         </div>
       {% endif %}
     </div>
+    {% endif %}
   {% endfor %}
 
   <div class="consent-block">

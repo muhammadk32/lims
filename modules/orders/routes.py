@@ -453,8 +453,11 @@ def api_referral_search():
 @login_required
 @permission_required('update_order_status')
 def edit_order(order_id):
-    """Edit order: patient info, tests, discount, referral."""
-    from modules.orders.models import OrderStatus
+    """Edit order via the full registration form (orders/new.html in edit mode)."""
+    from modules.billing.models import PaymentMethod
+    from modules.form_settings.helpers import get_form_config
+    from modules.tests.models import Test
+
     order = _get_order_or_404(order_id)
 
     if order.status == OrderStatus.CANCELLED:
@@ -466,17 +469,110 @@ def edit_order(order_id):
         return redirect(url_for('orders.view_order', order_id=order.id))
 
     if request.method == 'POST':
-        new_test_ids = request.form.getlist('test_ids', type=int)
-        ok, error = svc.update_order(order, request.form, new_test_ids, current_user)
+        test_ids = request.form.getlist('test_ids', type=int)
+        ok, error = svc.update_order_full(order, request.form, test_ids, current_user)
         if not ok:
             flash(error, 'warning')
             return redirect(url_for('orders.edit_order', order_id=order.id))
         flash(f'Order {order.order_code} updated.', 'success')
         return redirect(url_for('orders.view_order', order_id=order.id))
 
-    return render_template('orders/edit.html', order=order, config={
-        'currency_symbol': request.args.get('_', '') or '',
-    })
+    # ---------- GET: render the full registration form pre-populated ----------
+    packages = (Test.query
+                .filter(Test.is_active == True,
+                        Test.result_format == 'package')
+                .order_by(Test.name.asc()).all())
+
+    # Existing top-level tests for the basket ('**' markers excluded —
+    # they are panel children, not orderable lines)
+    edit_tests = []
+    for item in order.top_level_items:
+        t = item.test
+        if not t or (t.name or '').strip().startswith('**'):
+            continue
+        edit_tests.append({
+            'id': t.id,
+            'code': t.code or '',
+            'name': t.name or '',
+            'price': float(item.price or t.price or 0),
+            'is_panel': bool(t.is_panel),
+            'parameter_count': len(t.get_parameters()) if t.is_panel else 0,
+            'reporting_date': (item.reporting_date.strftime('%Y-%m-%dT%H:%M')
+                               if item.reporting_date else ''),
+            'sample_type': item.sample_type or (t.sample_type or ''),
+            'company_rate': (float(item.company_rate)
+                             if item.company_rate is not None else ''),
+            'order_item_id': item.id,
+            'locked': bool(item.has_result),
+            'is_outsourced': bool(getattr(t, 'is_outsourced', False)),
+            'max_discount_percent': (float(t.max_discount_percent)
+                                     if getattr(t, 'max_discount_percent', None) is not None else None),
+        })
+
+    patient = order.patient
+    age_value = order.patient_age_value
+    age_unit = order.patient_age_unit
+    if age_value is None and patient is not None:
+        age_value = patient.age_value
+        age_unit = patient.age_unit
+    if age_value is None and order.patient_age:
+        age_value = order.patient_age
+        age_unit = 'years'
+    edit_patient = {
+        'id': order.patient_id,
+        'code': patient.patient_code if patient else '',
+        'name': order.patient_display_name or (patient.full_name if patient else ''),
+        'age': order.patient_display_age,
+        'age_value': age_value,
+        'age_unit': age_unit or 'years',
+        'gender': order.patient_display_gender,
+        'phone': order.patient_display_phone,
+        'email': order.patient_display_email,
+        'address': order.patient_display_address,
+        'blood_group': order.patient_display_blood_group,
+        'mrn': patient.mrn if patient else '',
+        'dob': (order.patient_dob.strftime('%Y-%m-%d')
+                if order.patient_dob else ''),
+    }
+
+    last_payment = max(order.payments, key=lambda p: p.id or 0, default=None)
+    edit_meta = {
+        'order_code': order.order_code,
+        'referred_by': (order.referred_by_name
+                        or (order.doctor.full_name if order.doctor else '')),
+        'company_id': order.company_id or '',
+        'company_name': order.company_name or '',
+        'sample_date': ((order.sample_collected_at or order.created_at)
+                        .strftime('%Y-%m-%dT%H:%M')
+                        if (order.sample_collected_at or order.created_at) else ''),
+        'notes': order.notes or '',
+        'discount_type': order.discount_type or 'amount',
+        'discount_percent': order.discount_percent or 0,
+        'discount_amount': order.discount_amount or 0,
+        'discount_reason': order.discount_reason or '',
+        'paid_amount': round(order.paid_amount or 0, 2),
+        'payment_method': last_payment.method if last_payment else '',
+        'payment_reference': last_payment.reference if last_payment else '',
+        'subtotal': order.subtotal,
+        'final_total': order.final_total,
+    }
+
+    return render_template(
+        'orders/new.html',
+        packages=packages,
+        rate_map=build_lab_rate_map(),
+        config=get_form_config(),
+        doctors=q.get_doctors(),
+        payment_methods=PaymentMethod.CHOICES,
+        payment_method_labels=PaymentMethod.LABELS,
+        now=(order.sample_collected_at or order.created_at or datetime.now()),
+        prefill_patient=None,
+        prefill_tests=[],
+        revisit_order=None,
+        skipped_count=0,
+        edit_order=order,
+        edit_data={'patient': edit_patient, 'meta': edit_meta, 'tests': edit_tests},
+    )
 
 
 @orders_bp.route('/<int:order_id>/unlock', methods=['POST'])

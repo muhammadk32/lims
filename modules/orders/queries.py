@@ -215,6 +215,7 @@ def search_tests(q, limit=15):
         Test.query
         .filter(
             Test.is_active == True,  # noqa: E712
+            ~Test.name.like('**%'),
             or_(Test.name.ilike(like), Test.code.ilike(like)),
         )
         .order_by(Test.is_panel.desc(), Test.name.asc())

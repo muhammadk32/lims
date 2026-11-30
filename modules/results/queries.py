@@ -78,7 +78,8 @@ def list_pending_orders(q='', order_filter=''):
     """
     from modules.patients.models import Patient
 
-    query = Order.query.filter(Order.status.in_([OrderStatus.IN_PROCESS, OrderStatus.CORRECTION]))
+    query = Order.query.filter(Order.status.in_(
+        [OrderStatus.IN_PROCESS, OrderStatus.CORRECTION, OrderStatus.COMPLETED]))
 
     if q:
         like = f'%{q}%'

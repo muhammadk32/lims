@@ -288,9 +288,9 @@ table[class$="-table"] tbody td {
       <div class="eo-card-body">
         <div id="currentTests">
           {% for item in order.top_level_items %}
-          <div class="eo-item-row" data-id="{{ item.id }}">
+          <div class="eo-item-row" data-id="{{ item.id }}" data-test-id="{{ item.test_id }}">
             <div>
-              <input type="hidden" name="test_ids" value="{{ item.id }}" class="test-id-input">
+              <input type="hidden" name="keep_ids" value="{{ item.id }}" class="test-id-input">
               <div class="name">
                 {{ item.test.name }}
                 {% if item.has_children %}<span class="code">(Panel)</span>{% endif %}
@@ -431,9 +431,10 @@ if ($ts) {
 }
 
 function addTestRow(t) {
-  // Already present?
-  const existing = Array.from(document.querySelectorAll('#currentTests .test-id-input'))
-                        .map(i => parseInt(i.value, 10));
+  // Already present? (existing rows carry data-test-id = Test.id;
+  // newly added rows carry the same attribute)
+  const existing = Array.from(document.querySelectorAll('#currentTests [data-test-id]'))
+                        .map(i => parseInt(i.dataset.testId, 10));
   if (existing.includes(t.id)) {
     alert('This test is already in the order.');
     $ts.value = ''; $tsr.style.display = 'none'; return;
@@ -443,9 +444,10 @@ function addTestRow(t) {
   const row = document.createElement('div');
   row.className = 'eo-item-row';
   row.dataset.id = t.id;
+  row.dataset.testId = t.id;
   row.innerHTML =
     '<div>' +
-      '<input type="hidden" name="test_ids" value="' + t.id + '" class="test-id-input">' +
+      '<input type="hidden" name="new_test_ids" value="' + t.id + '" class="test-id-input">' +
       '<div class="name">' + t.name + (t.is_panel ?' <span class="code">(Panel)</span>' : '') + '</div>' +
       '<div class="code">' + t.code + ' · ' + (t.price || 0) + '</div>' +
     '</div>' +

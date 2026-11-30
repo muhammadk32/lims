@@ -208,3 +208,358 @@ def _is_qualitative_panel(item, order):
             continue
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# Rich-text footnote conversion (toolbar HTML -> ReportLab paragraph blocks)
+# ---------------------------------------------------------------------------
+
+from html.parser import HTMLParser as _HTMLParser
+from xml.sax.saxutils import escape as _xesc
+
+_FN_HTML_TAG_RE = re.compile(r'<\s*/?\s*[a-zA-Z][^>]*>')
+_FN_SKIP_TAGS = {'script', 'style', 'head', 'title'}
+_FN_VOID_TAGS = {'br', 'hr', 'img', 'input', 'meta', 'link'}
+_FN_INLINE = {
+    'b': 'b', 'strong': 'b',
+    'i': 'i', 'em': 'i',
+    'u': 'u', 'ins': 'u',
+    'strike': 'strike', 's': 'strike', 'del': 'strike',
+}
+_FN_FONT_SIZE = {'1': 8, '2': 8, '3': None, '4': 12, '5': 12, '6': 14, '7': 14}
+_FN_ALIGN_RE = re.compile(r'text-align\s*:\s*(left|center|right|justify)', re.I)
+_FN_FONTSIZE_RE = re.compile(r'font-size\s*:\s*(\d+(?:\.\d+)?)(pt|px|em|%)?', re.I)
+_FN_BLOCK_TAGS = {
+    'p', 'div', 'pre', 'blockquote', 'section', 'article', 'header', 'footer',
+    'main', 'aside', 'figure', 'figcaption', 'center', 'dl', 'dt', 'dd',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'caption',
+}
+_FN_ROW_TAGS = {'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'li'}
+
+
+def _fn_align(attrs):
+    a = (attrs.get('align') or '').strip().lower()
+    if a in ('left', 'center', 'right', 'justify'):
+        return a
+    m = _FN_ALIGN_RE.search(attrs.get('style') or '')
+    return m.group(1).lower() if m else None
+
+
+def _fn_font_pt(attrs, tag):
+    if tag == 'font':
+        sz = (attrs.get('size') or '').strip()
+        if sz in _FN_FONT_SIZE:
+            return _FN_FONT_SIZE[sz]
+    m = _FN_FONTSIZE_RE.search(attrs.get('style') or '')
+    if not m:
+        return None
+    unit = (m.group(2) or 'pt').lower()
+    if unit in ('em', '%'):
+        return None
+    val = float(m.group(1))
+    return val * 0.75 if unit == 'px' else val
+
+
+def _fn_wrap(seg, new, old):
+    out = seg
+    if new.get('size') and not old.get('size'):
+        out = f'<font size="{new["size"]}">{out}</font>'
+    for key, tag in (('b', 'b'), ('i', 'i'), ('u', 'u'), ('strike', 'strike')):
+        if new.get(key) and not old.get(key):
+            out = f'<{tag}>{out}</{tag}>'
+    return out
+
+
+class _FnDomParser(_HTMLParser):
+    """Tiny DOM builder for the sanitized footnote HTML subset."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = []
+        self._stack = [(None, self.root)]
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in _FN_SKIP_TAGS:
+            return
+        node = {'tag': tag, 'attrs': dict(attrs), 'children': []}
+        self._stack[-1][1].append(node)
+        if tag not in _FN_VOID_TAGS:
+            self._stack.append((tag, node['children']))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag.lower() not in _FN_VOID_TAGS:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        for i in range(len(self._stack) - 1, 0, -1):
+            if self._stack[i][0] == tag:
+                del self._stack[i:]
+                return
+
+    def handle_data(self, data):
+        if data:
+            self._stack[-1][1].append(data)
+
+
+def _fn_txt(t):
+    s = (_xesc(t).replace('\xa0', '&nbsp;')
+         .replace('\u2003', '&nbsp;&nbsp;&nbsp;&nbsp;'))
+    # Tabs and runs of spaces must survive as &nbsp; so aligned text
+    # (e.g. "DEFICIENT:        <20") keeps its columns in the PDF.
+    s = s.replace('\t', '&nbsp;' * 8)
+    s = re.sub(r' {2,}', lambda m: '&nbsp;' * len(m.group(0)), s)
+    return s.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '<br/>')
+
+
+def _fn_spacer_width(attrs):
+    """px width of an empty inline-block spacer span, else None."""
+    style = (attrs.get('style') or '').lower().replace(' ', '')
+    if 'display:inline-block' not in style:
+        return None
+    m = re.search(r'width:(\d+(?:\.\d+)?)px', style)
+    return float(m.group(1)) if m else None
+
+
+def _fn_is_flex(attrs):
+    return 'display:flex' in (attrs.get('style') or '').replace(' ', '').lower()
+
+
+def rich_text_to_blocks(raw):
+    """Convert footnote text (plain or sanitized HTML) to a list of
+    (inline_html, alignment) blocks for ReportLab Paragraphs."""
+    if raw is None:
+        return []
+    s = str(raw)
+    if not s.strip():
+        return []
+
+    if not _FN_HTML_TAG_RE.search(s):
+        txt = _fn_txt(s)
+        return [(txt, 'left')] if txt.strip() else []
+
+    parser = _FnDomParser()
+    try:
+        parser.feed(s)
+        parser.close()
+    except Exception:
+        txt = _fn_txt(s)
+        return [(txt, 'left')] if txt.strip() else []
+
+    blocks = []
+
+    class _St:
+        __slots__ = ('blocks', 'cur')
+
+        def __init__(self):
+            self.blocks = []
+            self.cur = []
+
+        def flush(self, align='left'):
+            h = ''.join(self.cur).strip()
+            self.cur.clear()
+            if h:
+                self.blocks.append((h, align))
+
+    def _rows(tbl):
+        rows = []
+        for sec in tbl['children']:
+            if not isinstance(sec, dict):
+                continue
+            if sec['tag'] in ('thead', 'tbody', 'tfoot'):
+                rows.extend(c for c in sec['children']
+                            if isinstance(c, dict) and c['tag'] == 'tr')
+            elif sec['tag'] == 'tr':
+                rows.append(sec)
+        return rows
+
+    def _table(tbl, ctx, align, st):
+        st.flush(align)
+        tbl_align = _fn_align(tbl['attrs']) or align
+        for tr in _rows(tbl):
+            cells = []
+            for cell in tr['children']:
+                if not isinstance(cell, dict) or cell['tag'] not in ('td', 'th'):
+                    continue
+                cs = _St()
+                walk(cell['children'], ctx, tbl_align, cs)
+                cs.flush(tbl_align)
+                cells.append('<br/>'.join(h for h, _a in cs.blocks))
+            if not cells:
+                continue
+            row_html = (': '.join(cells) if len(cells) == 2
+                        else ' | '.join(cells))
+            tr_align = _fn_align(tr['attrs']) or tbl_align
+            st.blocks.append((row_html, tr_align))
+
+    def _flex_row(div, ctx, align, st):
+        """div[style*='display:flex'] -> one block, cells joined like a row."""
+        st.flush(align)
+        cells = []
+        for ch in div['children']:
+            if isinstance(ch, str):
+                if ch.strip():
+                    cells.append(_fn_txt(ch))
+                continue
+            if not isinstance(ch, dict) or ch['tag'] in _FN_SKIP_TAGS:
+                continue
+            cs = _St()
+            walk([ch], ctx, align, cs)
+            cs.flush(align)
+            cells.append('<br/>'.join(h for h, _a in cs.blocks))
+        cells = [c for c in cells if c]
+        if not cells:
+            return
+        first = cells[0].rstrip()
+        first_text = re.sub(r'<[^>]+>', '', first).rstrip()
+        if len(cells) == 2:
+            row_html = first + (' ' if first_text.endswith((':', ';')) else ' : ') + cells[1]
+        else:
+            row_html = ' | '.join(cells)
+        st.blocks.append((row_html, _fn_align(div['attrs']) or align))
+
+    def walk(nodes, ctx, align, st):
+        for n in nodes:
+            if isinstance(n, str):
+                st.cur.append(_fn_txt(n))
+                continue
+            tag = n['tag']
+            attrs = n['attrs']
+            if tag in _FN_SKIP_TAGS:
+                continue
+            if tag == 'br':
+                st.cur.append('<br/>')
+                continue
+            if tag == 'hr':
+                st.flush(align)
+                continue
+            if tag in ('ul', 'ol'):
+                st.flush(align)
+                idx = 0
+                for li in n['children']:
+                    if not isinstance(li, dict) or li['tag'] != 'li':
+                        continue
+                    idx += 1
+                    st.cur.append(_xesc('• ' if tag == 'ul' else f'{idx}. '))
+                    walk(li['children'], ctx, align, st)
+                    st.flush(align)
+                continue
+            if tag == 'table':
+                _table(n, ctx, align, st)
+                continue
+            if tag == 'div' and _fn_is_flex(attrs):
+                _flex_row(n, ctx, align, st)
+                continue
+            if tag in _FN_BLOCK_TAGS:
+                new_align = (_fn_align(attrs)
+                             or ('center' if tag == 'center' else None)
+                             or align)
+                st.flush(align)
+                walk(n['children'], ctx, new_align, st)
+                st.flush(new_align)
+                continue
+            if tag in _FN_ROW_TAGS:
+                # Stray row/cell/list-item outside its parent — render as a block.
+                new_align = _fn_align(attrs) or align
+                st.flush(align)
+                if tag == 'li':
+                    st.cur.append('• ')
+                walk(n['children'], ctx, new_align, st)
+                st.flush(new_align)
+                continue
+            if tag == 'span':
+                w = _fn_spacer_width(attrs)
+                if w and not n['children']:
+                    st.cur.append('&nbsp;' * max(1, int(round(w / 3))))
+                    continue
+            # Inline formatting tags.
+            newctx = dict(ctx)
+            mapped = _FN_INLINE.get(tag)
+            if mapped:
+                newctx[mapped] = True
+            elif tag in ('font', 'span'):
+                pt = _fn_font_pt(attrs, tag)
+                if pt:
+                    newctx['size'] = pt
+                fw = (attrs.get('style') or '').lower().replace(' ', '')
+                if 'font-weight:bold' in fw or re.search(r'font-weight:[6-9]00', fw):
+                    newctx['b'] = True
+            else:
+                walk(n['children'], ctx, align, st)  # unwrap unknown tags
+                continue
+            start = len(st.cur)
+            walk(n['children'], newctx, align, st)
+            seg = ''.join(st.cur[start:])
+            del st.cur[start:]
+            st.cur.append(_fn_wrap(seg, newctx, ctx))
+
+    root = _St()
+    walk(parser.root, {}, 'left', root)
+    root.flush('left')
+    return root.blocks
+
+
+def footnote_blocks_for(test, remarks_label='Default Remarks',
+                        remarks_attr='default_remarks'):
+    """Ordered (Interpretation -> Methodology -> Remarks) labeled blocks.
+
+    Returns list of (inline_html, align); sections separated by a blank block.
+    """
+    out = []
+    for attr, label in (
+            ('interpretation_note', 'Interpretation'),
+            ('methodology_note', 'Methodology'),
+            (remarks_attr, remarks_label)):
+        blocks = rich_text_to_blocks(getattr(test, attr, None))
+        if not blocks:
+            continue
+        if out:
+            out.append(('', 'left'))
+        html, al = blocks[0]
+        blocks[0] = (f'<b>{label}:</b><br/>' + html, al)
+        out.extend(blocks)
+    return out
+
+
+_FN_ALIGN_MAP = {'left': 0, 'center': 1, 'right': 2, 'justify': 4}
+
+
+def footnote_paragraphs(blocks, base_style):
+    """blocks -> list of Paragraph flowables (full-width path)."""
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph
+    cache = {}
+    paras = []
+    for html, al in blocks:
+        al = al if al in _FN_ALIGN_MAP else 'left'
+        if al not in cache:
+            cache[al] = ParagraphStyle(
+                f'Fn{al.title()}', parent=base_style,
+                alignment=_FN_ALIGN_MAP[al])
+        paras.append(Paragraph(html or ' ', cache[al]))
+    return paras
+
+
+def footnote_cell_flowable(blocks, base_style, width):
+    """blocks -> single flowable suitable for a table cell.
+
+    Single left-aligned block -> Paragraph (legacy behaviour). Anything
+    richer -> borderless single-column Table of Paragraphs so per-block
+    alignment survives inside the cell.
+    """
+    from reportlab.platypus import Table, TableStyle
+    paras = footnote_paragraphs(blocks, base_style)
+    if not paras:
+        return None
+    if len(paras) == 1 and blocks[0][1] in (None, 'left'):
+        return paras[0]
+    inner = Table([[p] for p in paras], colWidths=[width])
+    inner.setStyle(TableStyle([
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    return inner

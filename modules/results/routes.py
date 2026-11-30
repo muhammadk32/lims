@@ -76,7 +76,22 @@ def enter(order_id):
         flash(f'Results saved for Lab # {order.order_code}.', 'success')
         return redirect(url_for('results.index'))
 
-    return render_template('results/enter.html', order=order)
+    # Verified (approved) items are hidden by default — they still
+    # require no result entry. ?show_verified=1 reveals them read-only.
+    show_verified = request.args.get('show_verified') == '1'
+    top_items = order.top_level_items
+    verified_items = [i for i in top_items if i.is_verified]
+    active_items = [i for i in top_items if not i.is_verified]
+    items = top_items if show_verified else active_items
+
+    return render_template(
+        'results/enter.html',
+        order=order,
+        items=items,
+        verified_items=verified_items,
+        active_items=active_items,
+        show_verified=show_verified,
+    )
 
 
 # ============================================================
