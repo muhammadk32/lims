@@ -1,3 +1,0 @@
-1. Never open a browser or run terminal commands unless I ask.
-2. Ignore all .db, .sqlite, and .pdf files.
-3. Edit the code files directly so I can refresh localhost:5000 myself to check.
