@@ -97,9 +97,13 @@ def register_context_processors(app):
 
     @app.context_processor
     def inject_whatsapp():
-        """Expose wa_report_link(order, item, lab) to every template."""
-        from modules.orders.services import whatsapp_report_link
-        return {'wa_report_link': whatsapp_report_link}
+        """Expose wa_report_link(order, item, lab) / wa_order_link(order, lab)
+        to every template."""
+        from modules.orders.services import whatsapp_order_link, whatsapp_report_link
+        return {
+            'wa_report_link': whatsapp_report_link,
+            'wa_order_link': whatsapp_order_link,
+        }
 
     @app.context_processor
     def inject_lab():

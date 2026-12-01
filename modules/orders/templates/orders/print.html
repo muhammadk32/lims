@@ -463,6 +463,16 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
             {% if copy == 'lab' %}selected{% endif %}> Lab Bill only</option>
   </select>
 
+  {% set _wa_order = wa_order_link(order, lab) %}
+  {% if _wa_order %}
+  <a href="{{ _wa_order }}" target="_blank" rel="noopener"
+     title="Send welcome message + booked tests + bill via WhatsApp"
+     style="background:#25D366;color:#fff;padding:8px 16px;border-radius:6px;font-size:0.9rem;font-weight:600;cursor:pointer;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,0.15);display:inline-block;">&#128172; WhatsApp Bill</a>
+  {% else %}
+  <span title="No patient phone number on record"
+        style="background:#adb5bd;color:#fff;padding:8px 16px;border-radius:6px;font-size:0.9rem;font-weight:600;display:inline-block;opacity:.6;cursor:not-allowed;">&#128172; WhatsApp Bill</span>
+  {% endif %}
+
   <button onclick="window.print()"> Print</button>
   <a class="btn-close-bar" href="{{ url_for('orders.view_order', order_id=order.id) }}">Close</a>
 </div>

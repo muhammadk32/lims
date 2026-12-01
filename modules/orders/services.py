@@ -1167,6 +1167,79 @@ def whatsapp_report_link(order, item, lab=None):
     return f'https://wa.me/{phone}?text={quote(msg)}'
 
 
+def whatsapp_order_link(order, lab=None):
+    """Build a wa.me click-to-chat link sending the patient a welcome
+    message with their booked tests and bill summary at registration.
+
+    Returns None when the patient has no usable phone number.
+    NOTE: wa.me supports prefilled text only — no PDF/bill attachment
+    until the official WhatsApp Business API is integrated.
+    """
+    from urllib.parse import quote
+
+    phone_raw = (order.patient_display_phone
+                 or (order.patient.phone if order.patient else '') or '')
+    phone = _wa_phone(phone_raw)
+    if not phone:
+        return None
+
+    if lab is None:
+        from core.branding import get_branding
+        b = get_branding()
+        lab = {'name': b.lab_name, 'phone': b.phone, 'address': b.address}
+    lab_name = lab.get('name') or 'our laboratory'
+    lab_phone = lab.get('phone') or ''
+    lab_addr = lab.get('address') or ''
+
+    patient_name = order.patient_display_name or 'there'
+
+    def _money(v):
+        return f'Rs. {v:,.0f}'
+
+    lines = []
+    billable = [
+        it for it in order.top_level_items
+        if it.test is not None and not (it.test.name or '').startswith('**')
+    ]
+    shown = billable[:12]
+    for it in shown:
+        name = it.test.name
+        if it.has_children:
+            name += ' (Panel)'
+        lines.append(f'\u2022 {name} — {_money(it.price or 0)}')
+    if len(billable) > len(shown):
+        lines.append(f'\u2022 ... and {len(billable) - len(shown)} more tests')
+
+    msg = (
+        f'Assalam-o-Alaikum {patient_name},\n\n'
+        f'Welcome to {lab_name}! Your registration is complete.\n\n'
+        f'Lab #: {order.order_code}'
+    )
+    if order.patient and order.patient.patient_code:
+        msg += f'  |  Patient No: {order.patient.patient_code}'
+    msg += '\n\nBooked Tests:\n' + '\n'.join(lines)
+    msg += (
+        f'\n\nBill Summary:\n'
+        f'Subtotal: {_money(order.subtotal)}\n'
+    )
+    if (order.discount_value or 0) > 0:
+        msg += f'Discount: {_money(order.discount_value)}\n'
+    msg += (
+        f'Total: {_money(order.final_total)}\n'
+        f'Paid: {_money(order.paid_amount)}\n'
+        f'Balance: {_money(order.balance_due)}\n\n'
+        f'Please bring Lab # {order.order_code} when your sample is collected.\n\n'
+        f'{lab_name}'
+    )
+    if lab_addr:
+        msg += f' | {lab_addr}'
+    if lab_phone:
+        msg += f' | {lab_phone}'
+    msg += '\n\nThank you.'
+
+    return f'https://wa.me/{phone}?text={quote(msg)}'
+
+
 def recalculate_commissions(date_from=None, date_to=None):
     """Recalculate commission for existing orders.
 
