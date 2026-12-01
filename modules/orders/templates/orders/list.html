@@ -1049,7 +1049,12 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
                   {% else %}—{% endif %}
                 </td>
                 <td style="text-align:center;">
-                  <a href="#" title="Send WhatsApp"><i class="bi bi-whatsapp" style="color:#198754;"></i></a>
+                  {% set _wa = wa_report_link(o, it, lab) %}
+                  {% if _wa %}
+                  <a href="{{ _wa }}" target="_blank" rel="noopener" title="Send report notification via WhatsApp"><i class="bi bi-whatsapp" style="color:#198754;"></i></a>
+                  {% else %}
+                  <a href="#" title="No patient phone number on record" onclick="return false;"><i class="bi bi-whatsapp" style="color:#adb5bd; opacity:.5;"></i></a>
+                  {% endif %}
                 </td>
                 <td style="text-align:center;">{% if it.is_verified %}Yes{% else %}No{% endif %}</td>
                 <td class="dl-delay-cell" data-item="{{ it.id }}" style="text-align:center;">{{ 'Yes' if (it.is_delayed or it.status == 'test_delayed') else 'No' }}</td>

@@ -1107,6 +1107,66 @@ def update_item_action(item, action, comment, user, action_touched=True):
     return True, None
 
 
+# ============================================================
+# WhatsApp report notification (wa.me click-to-chat)
+# ============================================================
+def _wa_phone(raw):
+    """Normalize a phone number to wa.me international digits (no '+')."""
+    import re
+    digits = re.sub(r'\D', '', raw or '')
+    if not digits:
+        return ''
+    if digits.startswith('00'):
+        digits = digits[2:]
+    # Pakistani local format 03XXXXXXXXX -> 923XXXXXXXXX
+    if digits.startswith('0') and len(digits) == 11:
+        digits = '92' + digits[1:]
+    return digits
+
+
+def whatsapp_report_link(order, item, lab=None):
+    """Build a wa.me click-to-chat link notifying the patient that a
+    test report is ready.
+
+    Returns None when the patient has no usable phone number.
+    NOTE: wa.me supports prefilled text only — the PDF cannot be attached
+    until the official WhatsApp Business API is integrated. `lab` is the
+    template-injected branding dict (avoids a DB hit per row).
+    """
+    from urllib.parse import quote
+
+    phone_raw = (order.patient_display_phone
+                 or (order.patient.phone if order.patient else '') or '')
+    phone = _wa_phone(phone_raw)
+    if not phone:
+        return None
+
+    if lab is None:
+        from core.branding import get_branding
+        b = get_branding()
+        lab = {'name': b.lab_name, 'phone': b.phone, 'address': b.address}
+    lab_name = lab.get('name') or 'our laboratory'
+    lab_phone = lab.get('phone') or ''
+    lab_addr = lab.get('address') or ''
+
+    test_name = item.test.name if item.test else f'Test {item.id}'
+    patient_name = order.patient_display_name or 'there'
+
+    msg = (
+        f'Assalam-o-Alaikum {patient_name},\n\n'
+        f'Your test report "{test_name}" for Lab #{order.order_code} '
+        f'at {lab_name} is ready.\n\n'
+        f'Please collect your report from {lab_name}'
+    )
+    if lab_addr:
+        msg += f' ({lab_addr})'
+    if lab_phone:
+        msg += f' or call {lab_phone}'
+    msg += '.\n\nThank you.'
+
+    return f'https://wa.me/{phone}?text={quote(msg)}'
+
+
 def recalculate_commissions(date_from=None, date_to=None):
     """Recalculate commission for existing orders.
 

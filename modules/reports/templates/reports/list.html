@@ -1529,7 +1529,12 @@ html body table.rp-sub-table td:nth-child(11) a {
                     <a href="javascript:void(0);" onclick="handlePrint('{{ url_for('reports.view_pdf', order_id=it.order_id) }}?item={{ it.id }}', '{{ it.id }}');" style="text-decoration: none; color: #0d6efd;" title="Print"><i class="bi bi-printer-fill fs-5"></i></a>
                   </td>
                   <td style="border: 1px solid #a3b8d4; padding: 4px 6px; text-align: center;">
-                    <a href="#" style="text-decoration: none; color: #198754;" title="Send WhatsApp"><i class="bi bi-whatsapp fs-5"></i></a>
+                    {% set _wa = wa_report_link(o, it, lab) %}
+                    {% if _wa %}
+                    <a href="{{ _wa }}" target="_blank" rel="noopener" title="Send report notification via WhatsApp" style="text-decoration: none; color: #198754;"><i class="bi bi-whatsapp fs-5"></i></a>
+                    {% else %}
+                    <a href="#" title="No patient phone number on record" onclick="return false;" style="text-decoration: none; color: #adb5bd; opacity:.5;"><i class="bi bi-whatsapp fs-5"></i></a>
+                    {% endif %}
                   </td>
                   <td style="border: 1px solid #a3b8d4; padding: 4px 6px; text-align: center; font-size: 0.75rem;">
                     {% if it.is_verified %}Yes{% else %}No{% endif %}
