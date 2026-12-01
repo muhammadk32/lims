@@ -632,9 +632,9 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 .dl-sub-table thead th {
   background: #4a8adb;
   color: #fff;
-  font-size: 0.65rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  padding: 4px 3px;
+  padding: 6px 8px;
   text-align: center;
   vertical-align: middle;
   border: 1px solid #2a5fa0;
@@ -643,38 +643,61 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 }
 .dl-sub-table tbody td {
   border: 1px solid #a3b8d4;
-  padding: 3px 4px;
-  font-size: 0.72rem;
+  padding: 3px 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
   vertical-align: middle;
   background: #fff;
   white-space: nowrap;
+  height: 44px;
+}
+.dl-cell-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
 }
 .dl-sub-table tbody td:nth-child(3) { white-space: normal; }
 .dl-sub-table select,
 .dl-sub-table input[type="text"] {
   width: 100%;
-  font-size: 0.72rem;
-  padding: 1px 3px;
-  height: 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 4px 8px;
+  height: 36px;
   border: 1px solid #ccc;
-  border-radius: 3px;
+  border-radius: 4px;
   box-sizing: border-box;
   background: #fff;
 }
-.dl-sub-wrap { display: flex; gap: 3px; align-items: center; }
+.dl-sub-wrap { display: flex; gap: 6px; align-items: center; }
 .dl-sub-wrap input { flex: 1 1 auto; min-width: 0; }
 .dl-sub-update {
   flex: 0 0 auto;
-  font-size: 0.62rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 0 14px;
+  height: 36px;
   border: 1px solid #198754;
   background: #198754;
   color: #fff;
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
   text-transform: uppercase;
   white-space: nowrap;
+}
+.dl-sub-table td .bi {
+  font-size: 20px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dl-sub-table td a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
 }
 .dl-sub-update:hover { background: #146c43; }
 .dl-sub-update:disabled {
@@ -994,8 +1017,10 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
                 <td style="text-align:center;"><input type="checkbox" class="dl-print-chk"></td>
                 <td>{{ it.test.code }}</td>
                 <td>{{ it.test.name }}</td>
-                <td class="dl-status-cell" data-item="{{ it.id }}" data-fallback="{{ fb }}" style="text-align:center;">
-                  <span style="background:{{ bdg[1] }}; color:{{ bdg[2] }}; padding:2px 4px; border-radius:3px; font-size:0.55rem; font-weight:bold; white-space:nowrap; display:inline-block;">{{ bdg[0] }}</span>
+                <td class="dl-status-cell" data-item="{{ it.id }}" data-fallback="{{ fb }}" style="text-align:center; padding-left:0; padding-right:0;">
+                  <div class="dl-cell-center">
+                  <span style="background:{{ bdg[1] }}; color:{{ bdg[2] }}; padding:3px 8px; border-radius:4px; font-size:0.8rem; font-weight:600; white-space:nowrap; display:inline-block;">{{ bdg[0] }}</span>
+                  </div>
                 </td>
                 <td>
                   <select class="dl-item-action" data-item="{{ it.id }}"
@@ -1199,8 +1224,8 @@ function dlSaveItem(el) {
       var b = DL_BADGES[key] || DL_BADGES['pending'];
       statusCell.innerHTML =
         '<span style="background:' + b[1] + ';color:' + b[2] +
-        ';padding:2px 4px;border-radius:3px;font-size:0.55rem;' +
-        'font-weight:bold;white-space:nowrap;display:inline-block;">' +
+        ';padding:3px 8px;border-radius:4px;font-size:0.8rem;' +
+        'font-weight:600;white-space:nowrap;display:inline-block;">' +
         b[0] + '</span>';
       var dcell = document.querySelector('.dl-delay-cell[data-item="' + itemId + '"]');
       if (dcell) dcell.textContent = d.is_delay ? 'Yes' : 'No';

@@ -1273,6 +1273,55 @@ html body table.rp-sub-table td:nth-child(8) a {
   padding: 10px 0 !important;
 }
 </style>
+
+<style>
+/* SUB-TABLE UNIFORM SIZING — overrides inline styles for legibility */
+html body table.rp-sub-table thead th {
+  font-size: 0.8rem !important;
+  padding: 6px 8px !important;
+}
+html body table.rp-sub-table tbody td {
+  padding: 3px 8px !important;
+  font-size: 0.875rem !important;
+  font-weight: 500;
+  vertical-align: middle !important;
+  height: 44px;
+}
+.rp-cell-center {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 100%;
+  width: 100%;
+}
+html body table.rp-sub-table td input[type="text"],
+html body table.rp-sub-table td select {
+  height: 36px !important;
+  font-size: 0.875rem !important;
+  font-weight: 500;
+  padding: 4px 8px !important;
+  box-sizing: border-box !important;
+}
+html body table.rp-sub-table td span {
+  font-size: 0.8rem !important;
+  padding: 3px 8px !important;
+  border-radius: 4px !important;
+}
+html body table.rp-sub-table td .bi {
+  font-size: 20px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html body table.rp-sub-table td:nth-child(11) {
+  font-size: 0.875rem !important;
+}
+html body table.rp-sub-table td:nth-child(11) a {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 6px !important;
+}
 </style>
 {% endblock %}
 
@@ -1448,6 +1497,7 @@ html body table.rp-sub-table td:nth-child(8) a {
                   <td style="border: 1px solid #a3b8d4; padding: 1px 4px; font-size: 0.75rem; height: 22px;">{{ it.test.code }}</td>
                   <td style="border: 1px solid #a3b8d4; padding: 1px 4px; font-size: 0.75rem; height: 22px;">{{ it.test.name }}</td>
                   <td style="text-align: center; vertical-align: middle; padding: 2px; font-size: 0.75rem;">
+                    <div class="rp-cell-center">
                     {% if o.status == 'approved' or it.verified_at %}
                       <span style="background:#198754; color:#fff; padding:2px 4px; border-radius:3px; font-size:0.55rem; font-weight:bold; white-space:nowrap; display:inline-block;">Approved</span>
                     {% elif o.status == 'completed' or it.result_value %}
@@ -1463,6 +1513,7 @@ html body table.rp-sub-table td:nth-child(8) a {
                     {% else %}
                       <span style="background:#ffc107; color:#000; padding:2px 4px; border-radius:3px; font-size:0.55rem; font-weight:bold; white-space:nowrap; display:inline-block;">Sample to Come</span>
                     {% endif %}
+                    </div>
                   </td>
                   <td style="border: 1px solid #a3b8d4; padding: 4px 6px;">
                     <select style="padding: 0 2px; font-size: 0.75rem; border: 1px solid #ccc; height: 20px; width: 100%;">
