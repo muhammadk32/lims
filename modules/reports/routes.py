@@ -165,6 +165,16 @@ def order_pdf(order_id):
     else:
         from .pdf_generator import generate_report_pdf
         buffer = generate_report_pdf(order, item_id=None)
+
+    from core.audit import log_test_activity
+    if item_id is not None:
+        _it = next((t for t in order.top_level_items if t.id == item_id), None)
+        if _it is not None:
+            log_test_activity(_it, 'Print')
+    else:
+        for _it in order.top_level_items:
+            log_test_activity(_it, 'Print')
+
     filename = f'report_{order.order_code}.pdf'
 
     return send_file(
@@ -195,6 +205,16 @@ def view_pdf(order_id):
 
     from .pdf_generator import generate_report_pdf   # ← lazy
     buffer = generate_report_pdf(order, item_id=item_id)
+
+    from core.audit import log_test_activity
+    if item_id is not None:
+        _it = next((t for t in order.top_level_items if t.id == item_id), None)
+        if _it is not None:
+            log_test_activity(_it, 'Print')
+    else:
+        for _it in order.top_level_items:
+            log_test_activity(_it, 'Print')
+
     return send_file(
         buffer,
         mimetype='application/pdf',

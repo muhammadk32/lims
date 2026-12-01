@@ -384,21 +384,20 @@ html body .app-content .dl-table tbody td {
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
 }
-/* 14 columns, total exactly 100% */
-html body .app-content .dl-table th:nth-child(1)  { width: 5.5% !important; }  /* Lab # */
-html body .app-content .dl-table th:nth-child(2)  { width: 12% !important; }   /* Patient */
-html body .app-content .dl-table th:nth-child(3)  { width: 6.5% !important; }  /* Patient # */
-html body .app-content .dl-table th:nth-child(4)  { width: 8.5% !important; }  /* Mobile */
-html body .app-content .dl-table th:nth-child(5)  { width: 4% !important; }    /* Items */
-html body .app-content .dl-table th:nth-child(6)  { width: 6% !important; }    /* Total */
-html body .app-content .dl-table th:nth-child(7)  { width: 6% !important; }    /* Discount */
-html body .app-content .dl-table th:nth-child(8)  { width: 6% !important; }    /* Net */
-html body .app-content .dl-table th:nth-child(9)  { width: 6% !important; }    /* Paid */
-html body .app-content .dl-table th:nth-child(10) { width: 6% !important; }    /* Due */
-html body .app-content .dl-table th:nth-child(11) { width: 9% !important; }    /* Status */
-html body .app-content .dl-table th:nth-child(12) { width: 8% !important; }    /* Payment */
-html body .app-content .dl-table th:nth-child(13) { width: 9.5% !important; } /* Registered */
-html body .app-content .dl-table th:nth-child(14) { width: 7% !important; }   /* Actions */
+/* 13 columns, total exactly 100% */
+html body .app-content .dl-table th:nth-child(1)  { width: 4% !important; }    /* Expand */
+html body .app-content .dl-table th:nth-child(2)  { width: 8% !important; }    /* Patient # */
+html body .app-content .dl-table th:nth-child(3)  { width: 8% !important; }    /* Lab # */
+html body .app-content .dl-table th:nth-child(4)  { width: 7% !important; }    /* M.R. # */
+html body .app-content .dl-table th:nth-child(5)  { width: 16% !important; }   /* Name */
+html body .app-content .dl-table th:nth-child(6)  { width: 7% !important; }    /* Age / Sex */
+html body .app-content .dl-table th:nth-child(7)  { width: 7% !important; }    /* Total Amt */
+html body .app-content .dl-table th:nth-child(8)  { width: 7% !important; }    /* Discount */
+html body .app-content .dl-table th:nth-child(9)  { width: 7% !important; }    /* Net Amt */
+html body .app-content .dl-table th:nth-child(10) { width: 7% !important; }    /* Paid Amt */
+html body .app-content .dl-table th:nth-child(11) { width: 7% !important; }    /* Dues */
+html body .app-content .dl-table th:nth-child(12) { width: 11% !important; }   /* Company Name */
+html body .app-content .dl-table th:nth-child(13) { width: 4% !important; }    /* Actions */
 </style>
 
 
@@ -606,6 +605,84 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 #orderActionsList .dropdown-item i.bi-unlock-fill          { color: #ffc107 !important; }
 #orderActionsList .dropdown-item i.bi-arrow-counterclockwise { color: #198754 !important; }
 #orderActionsList .dropdown-item i.bi-x-circle             { color: #dc3545 !important; }
+
+/* ===== EXPANDABLE TEST ROWS (per-order child sub-table) ===== */
+.dl-expand {
+  color: #0d6efd;
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.78rem;
+  user-select: none;
+}
+.dl-expand:hover { color: #1a3d7c; }
+.dl-child-row > td {
+  padding: 0 !important;
+  border: none !important;
+  background: #fff !important;
+}
+.dl-hidden { display: none !important; }
+.dl-sub-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  table-layout: fixed;
+  background: #fff;
+}
+.dl-sub-table thead th {
+  background: #4a8adb;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 4px 3px;
+  text-align: center;
+  vertical-align: middle;
+  border: 1px solid #2a5fa0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dl-sub-table tbody td {
+  border: 1px solid #a3b8d4;
+  padding: 3px 4px;
+  font-size: 0.72rem;
+  vertical-align: middle;
+  background: #fff;
+  white-space: nowrap;
+}
+.dl-sub-table tbody td:nth-child(3) { white-space: normal; }
+.dl-sub-table select,
+.dl-sub-table input[type="text"] {
+  width: 100%;
+  font-size: 0.72rem;
+  padding: 1px 3px;
+  height: 20px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  box-sizing: border-box;
+  background: #fff;
+}
+.dl-sub-wrap { display: flex; gap: 3px; align-items: center; }
+.dl-sub-wrap input { flex: 1 1 auto; min-width: 0; }
+.dl-sub-update {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border: 1px solid #198754;
+  background: #198754;
+  color: #fff;
+  border-radius: 3px;
+  cursor: pointer;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dl-sub-update:hover { background: #146c43; }
+.dl-sub-update:disabled {
+  background: #adb5bd;
+  border-color: #adb5bd;
+  cursor: not-allowed;
+}
+.dl-sub-note { color: #6c757d; font-style: italic; }
 </style>
 {% endblock %}
 
@@ -686,6 +763,7 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
 <table class="dl-table">
     <thead>
       <tr>
+        <th class="center" style="width: 4%;"></th>
         <th style="width: 8%;">Patient #</th>
         <th style="width: 8%;">Lab #</th>
         <th style="width: 7%;">M.R. #</th>
@@ -702,7 +780,19 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
     </thead>
     <tbody>
       {% for o in orders %}
+      {% set dl_tests = [] %}
+      {% for it in o.top_level_items %}
+        {% if it.test and not (it.test.name or '').startswith('**') %}
+          {% set _ = dl_tests.append(it) %}
+        {% endif %}
+      {% endfor %}
+      {% set dl_can_edit = (o.status != 'cancelled') and can('update_order_status') %}
       <tr class="{% if o.status == 'cancelled' %}row-cancelled{% elif o.payment_status == 'paid' %}row-paid{% elif o.payment_status == 'partial' %}row-partial{% elif o.payment_status == 'unpaid' and o.status == 'pending' %}row-pending{% else %}row-unpaid{% endif %}">
+        <td class="center">
+          {% if dl_tests %}
+          <span class="dl-expand" onclick="dlToggle('{{ o.id }}', this)">Show</span>
+          {% endif %}
+        </td>
         <td class="sub" style="font-family: Consolas, Monaco, monospace;">{{ o.patient.patient_code }}</td>
         <td><code>{{ o.order_code }}</code></td>
         <td class="sub" style="font-family: Consolas, Monaco, monospace;">{{ o.patient.mrn or '—' }}</td>
@@ -791,11 +881,6 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
                   <i class="bi bi-eye text-primary"></i> Preview Report
                 </a>
               </li>
-              <li>
-                <a class="dropdown-item" href="{{ url_for('labels.print_labels', order_id=o.id) }}" target="_blank" rel="noopener">
-                  <i class="bi bi-upc-scan text-dark"></i> Barcode Labels
-                </a>
-              </li>
               {% elif o.balance_due > 0.01 %}
               <li>
                 <span class="dropdown-item text-muted disabled">
@@ -846,6 +931,111 @@ html body .app-content .dl-table tbody td:last-child .dropdown-menu {
           </div>
         </td>
       </tr>
+
+      {# ---- Child rows: one sub-table per order, one row per test ---- #}
+      {% if dl_tests %}
+      {% set dl_action_opts = [
+        ('in_process',        'Test In Process'),
+        ('sample_to_come',    'Sample To Come'),
+        ('test_delayed',      'Test Delayed'),
+        ('problem_in_sample', 'Problem in Sample'),
+        ('sample_repeat',     'Sample Repeat'),
+        ('patient_refused',   'Patient Refused'),
+      ] %}
+      {% set dl_badges = {
+        'approved':          ('Approved',          '#198754', '#fff'),
+        'conducted':         ('Conducted',         '#0d6efd', '#fff'),
+        'in_process':        ('In Process',        '#0dcaf0', '#000'),
+        'result_entry':      ('Result Entry',      '#0d6efd', '#fff'),
+        'received':          ('Received',          '#6c757d', '#fff'),
+        'collected':         ('Received',          '#6c757d', '#fff'),
+        'correction':        ('Correction',        '#dc3545', '#fff'),
+        'cancelled':         ('Cancelled',         '#343a40', '#fff'),
+        'pending':           ('Sample to Come',    '#ffc107', '#000'),
+        'sample_to_come':    ('Sample to Come',    '#ffc107', '#000'),
+        'test_delayed':      ('Test Delayed',      '#dc3545', '#fff'),
+        'problem_in_sample': ('Problem in Sample', '#6f42c1', '#fff'),
+        'sample_repeat':     ('Sample Repeat',     '#6610f2', '#fff'),
+        'patient_refused':   ('Patient Refused',   '#343a40', '#fff'),
+      } %}
+      <tr class="dl-child-row dl-children-{{ o.id }} dl-hidden">
+        <td colspan="13">
+          <table class="dl-sub-table">
+            <thead>
+              <tr>
+                <th style="width:3%;"></th>
+                <th style="width:6%;">Code</th>
+                <th style="width:22%; text-align:left;">Name</th>
+                <th style="width:9%;">Status</th>
+                <th style="width:13%;">Actions</th>
+                <th style="width:24%;">Comments</th>
+                <th style="width:5%;">Print</th>
+                <th style="width:6%;">Whats App</th>
+                <th style="width:5%;">Is Print</th>
+                <th style="width:5%;">Is Delay</th>
+                <th style="width:2%;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in dl_tests %}
+              {% if it.verified_at %}{% set fb = 'approved' %}
+              {% elif o.status == 'completed' or it.result_value %}{% set fb = 'conducted' %}
+              {% elif o.status == 'in_process' %}{% set fb = 'in_process' %}
+              {% elif o.status == 'collected' %}{% set fb = 'collected' %}
+              {% elif o.status == 'correction' %}{% set fb = 'correction' %}
+              {% elif o.status == 'cancelled' %}{% set fb = 'cancelled' %}
+              {% else %}{% set fb = 'pending' %}{% endif %}
+              {% set eff = fb %}
+              {% if it.status in ['in_process','result_entry','received','sample_to_come','test_delayed','problem_in_sample','sample_repeat','patient_refused'] %}
+                {% set eff = it.status %}
+              {% endif %}
+              {% set bdg = dl_badges[eff] %}
+              <tr>
+                <td style="text-align:center;"><input type="checkbox" class="dl-print-chk"></td>
+                <td>{{ it.test.code }}</td>
+                <td>{{ it.test.name }}</td>
+                <td class="dl-status-cell" data-item="{{ it.id }}" data-fallback="{{ fb }}" style="text-align:center;">
+                  <span style="background:{{ bdg[1] }}; color:{{ bdg[2] }}; padding:2px 4px; border-radius:3px; font-size:0.55rem; font-weight:bold; white-space:nowrap; display:inline-block;">{{ bdg[0] }}</span>
+                </td>
+                <td>
+                  <select class="dl-item-action" data-item="{{ it.id }}"
+                          data-saved="{{ it.status if it.status in ['in_process','sample_to_come','test_delayed','problem_in_sample','sample_repeat','patient_refused'] else '' }}"
+                          {% if not dl_can_edit %}disabled{% endif %}
+                          onchange="dlMarkDirty(this)">
+                    <option value="">Select Here</option>
+                    {% for key, label in dl_action_opts %}
+                    <option value="{{ key }}" {% if it.status == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <div class="dl-sub-wrap">
+                    <input type="text" class="dl-item-comment" data-item="{{ it.id }}"
+                           placeholder="Enter comments..."
+                           {% if not dl_can_edit %}readonly{% endif %}>
+                    <button type="button" class="dl-sub-update"
+                            {% if not dl_can_edit %}disabled{% endif %}
+                            onclick="dlSaveItem(this)">Update</button>
+                  </div>
+                </td>
+                <td style="text-align:center;">
+                  {% if can('view_reports') %}
+                  <a href="{{ url_for('reports.view_pdf', order_id=it.order_id) }}?item={{ it.id }}" target="_blank" rel="noopener" title="Print"><i class="bi bi-printer-fill" style="color:#0d6efd;"></i></a>
+                  {% else %}—{% endif %}
+                </td>
+                <td style="text-align:center;">
+                  <a href="#" title="Send WhatsApp"><i class="bi bi-whatsapp" style="color:#198754;"></i></a>
+                </td>
+                <td style="text-align:center;">{% if it.is_verified %}Yes{% else %}No{% endif %}</td>
+                <td class="dl-delay-cell" data-item="{{ it.id }}" style="text-align:center;">{{ 'Yes' if (it.is_delayed or it.status == 'test_delayed') else 'No' }}</td>
+                <td style="text-align:center;"><a href="#" title="Test Comments / Activity Log" onclick="window.open('{{ url_for('orders.test_comments', item_id=it.id) }}', '_blank', 'width=950,height=600,scrollbars=yes'); return false;"><i class="bi bi-file-earmark-text" style="color:#0d6efd; cursor:pointer;"></i></a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+      {% endif %}
       {% endfor %}
     </tbody>
   </table>
@@ -938,6 +1128,96 @@ function openCancelModal(event, orderId, orderCode, patientName, paidAmount) {
   document.getElementById('cancelRefundAmount').textContent = cur + ' ' + Number(paidAmount || 0).toFixed(2);
   var modal = new bootstrap.Modal(document.getElementById('cancelOrderModal'));
   modal.show();
+}
+
+/* ============ Expandable per-test rows ============ */
+var DL_BADGES = {
+  'approved':          ['Approved',          '#198754', '#fff'],
+  'conducted':         ['Conducted',         '#0d6efd', '#fff'],
+  'in_process':        ['In Process',        '#0dcaf0', '#000'],
+  'result_entry':      ['Result Entry',      '#0d6efd', '#fff'],
+  'received':          ['Received',          '#6c757d', '#fff'],
+  'collected':         ['Received',          '#6c757d', '#fff'],
+  'correction':        ['Correction',        '#dc3545', '#fff'],
+  'cancelled':         ['Cancelled',         '#343a40', '#fff'],
+  'pending':           ['Sample to Come',    '#ffc107', '#000'],
+  'sample_to_come':    ['Sample to Come',    '#ffc107', '#000'],
+  'test_delayed':      ['Test Delayed',      '#dc3545', '#fff'],
+  'problem_in_sample': ['Problem in Sample', '#6f42c1', '#fff'],
+  'sample_repeat':     ['Sample Repeat',     '#6610f2', '#fff'],
+  'patient_refused':   ['Patient Refused',   '#343a40', '#fff']
+};
+
+function dlToggle(oid, el) {
+  var rows = document.querySelectorAll('.dl-children-' + oid);
+  var show = rows.length && rows[0].classList.contains('dl-hidden');
+  rows.forEach(function (r) { r.classList.toggle('dl-hidden', !show); });
+  el.textContent = show ? 'Hide' : 'Show';
+}
+
+function dlMarkDirty(el) {
+  el.dataset.dirty = '1';
+}
+
+function dlSaveItem(el) {
+  var tr = el.closest('tr');
+  if (!tr) return;
+  var sel = tr.querySelector('.dl-item-action');
+  var inp = tr.querySelector('.dl-item-comment');
+  var statusCell = tr.querySelector('.dl-status-cell');
+  var itemId = sel.getAttribute('data-item');
+  var btn = tr.querySelector('.dl-sub-update');
+  if (btn) btn.disabled = true;
+
+  // The action only counts as "changed" if the user actually touched the
+  // dropdown AND picked a different value — otherwise this is a
+  // comment-only update and the current status must be preserved.
+  var touched = (sel.dataset.dirty === '1' && sel.value !== (sel.dataset.saved || '')) ? '1' : '0';
+
+  var fd = new FormData();
+  fd.append('action', sel.value);
+  fd.append('action_touched', touched);
+  fd.append('comment', inp ? inp.value : '');
+
+  fetch('/orders/item/' + itemId + '/action', {
+    method: 'POST',
+    body: fd,
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (btn) btn.disabled = false;
+      if (!d.ok) { alert(d.error || 'Save failed.'); return; }
+      if (touched === '1') {
+        sel.dataset.saved = sel.value;
+        sel.dataset.dirty = '0';
+      }
+      if (inp) inp.value = '';
+      var key = (d.status && d.status !== 'pending')
+        ? d.status
+        : (statusCell.getAttribute('data-fallback') || 'pending');
+      var b = DL_BADGES[key] || DL_BADGES['pending'];
+      statusCell.innerHTML =
+        '<span style="background:' + b[1] + ';color:' + b[2] +
+        ';padding:2px 4px;border-radius:3px;font-size:0.55rem;' +
+        'font-weight:bold;white-space:nowrap;display:inline-block;">' +
+        b[0] + '</span>';
+      var dcell = document.querySelector('.dl-delay-cell[data-item="' + itemId + '"]');
+      if (dcell) dcell.textContent = d.is_delay ? 'Yes' : 'No';
+      if (btn) {
+        var orig = btn.textContent;
+        btn.textContent = 'Saved!';
+        btn.style.background = '#198754';
+        setTimeout(function () {
+          btn.textContent = orig;
+          btn.style.background = '';
+        }, 1500);
+      }
+    })
+    .catch(function () {
+      if (btn) btn.disabled = false;
+      alert('Save failed. Please try again.');
+    });
 }
 </script>
 {% endblock %}

@@ -214,6 +214,8 @@ table[class$="-table"] tbody td {
   </div>
 
   <form method="GET" class="tip-filter">
+    <input type="date" name="date_from" value="{{ date_from }}" title="From date">
+    <input type="date" name="date_to" value="{{ date_to }}" title="To date">
     <input type="text" name="q" value="{{ q }}" placeholder="Search Lab # / patient name">
     <button type="submit" class="tip-btn tip-btn-primary">Search</button>
     {% if q %}<a href="{{ url_for('lab.in_process') }}" class="tip-btn">Clear</a>{% endif %}
@@ -241,7 +243,14 @@ table[class$="-table"] tbody td {
         <td><b>{{ o.patient_display_name }}</b></td>
         <td>{{ o.patient.patient_code }}</td>
         <td>{{ o.sample_collected_at | localtime('%d-%b-%Y %I:%M %p') if o.sample_collected_at else '—' }}</td>
-        <td class="text-center">{{ o.top_level_items | length }}</td>
+        <td class="text-center">
+          {{ o.top_level_items | length }}
+          {% for it in o.action_items|default([]) %}
+          <div style="font-size:0.65rem; font-weight:600; color:#1a3d7c; white-space:nowrap;">
+            {{ it.test.name if it.test else 'Test' }} — {{ action_labels.get(it.status, it.status) }}
+          </div>
+          {% endfor %}
+        </td>
         <td><span class="ip-badge-received">Sample Received</span></td>
         <td class="text-end">
           <form method="POST" action="{{ url_for('lab.start_test', order_id=o.id) }}"

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Comments — {{ item.test.name if item.test else 'Item ' ~ item.id }}</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 8px 10px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 12px; line-height: 1.35; color: #212529; background: #f8f9fa;
+  }
+  .tc-title {
+    font-size: 13px; font-weight: 700; margin: 0 0 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tc-title i { color: #0d6efd; font-size: 14px; }
+  .tc-summary {
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 4px 14px; background: #fff;
+    border: 1px solid #dee2e6; border-radius: 6px;
+    padding: 6px 10px; margin-bottom: 8px;
+  }
+  .tc-field { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .tc-field .k {
+    font-size: 9px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .04em; color: #6c757d; white-space: nowrap;
+  }
+  .tc-field .v { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  table.tc-table {
+    width: 100%; border-collapse: collapse; background: #fff;
+    border: 1px solid #dee2e6; border-radius: 6px; overflow: hidden;
+  }
+  .tc-table th {
+    background: #343a40; color: #fff; font-size: 10px;
+    text-transform: uppercase; letter-spacing: .04em;
+    padding: 4px 8px; text-align: left; white-space: nowrap;
+  }
+  .tc-table td {
+    border-top: 1px solid #e9ecef; padding: 3px 8px;
+    vertical-align: top; font-size: 12px;
+  }
+  .tc-table tr:nth-child(even) td { background: #f8f9fa; }
+  .tc-date { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .tc-action {
+    display: inline-block; padding: 1px 7px; border-radius: 9px;
+    background: #e7f1ff; color: #084298; font-size: 10.5px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .tc-comments { white-space: pre-wrap; word-break: break-word; }
+  .tc-user { white-space: nowrap; color: #495057; }
+  .tc-ip { display: block; font-size: 10px; color: #adb5bd; white-space: nowrap; }
+  .tc-empty {
+    text-align: center; color: #6c757d; padding: 20px;
+    background: #fff; border: 1px solid #dee2e6; border-radius: 6px;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="tc-title"><i class="bi bi-journal-text"></i> Test Comments / Activity Log</div>
+
+<div class="tc-summary">
+  <div class="tc-field"><span class="k">Labno</span><span class="v">{{ order.order_code if order else '—' }}</span></div>
+  <div class="tc-field"><span class="k">MRN</span><span class="v">{{ patient.mrn if patient and patient.mrn else '—' }}</span></div>
+  <div class="tc-field"><span class="k">Patient Name</span><span class="v">{{ order.patient_display_name if order else '—' }}</span></div>
+  <div class="tc-field"><span class="k">Test Name</span><span class="v">{{ item.test.name if item.test else '—' }}</span></div>
+  <div class="tc-field"><span class="k">Reference</span><span class="v">{{ reference or '—' }}</span></div>
+  <div class="tc-field"><span class="k">Registered Date</span><span class="v">{{ order.created_at|localtime('%m/%d/%Y %I:%M:%S %p') if order and order.created_at else '—' }}</span></div>
+  <div class="tc-field"><span class="k">IP Address</span><span class="v">{{ client_ip or '—' }}</span></div>
+</div>
+
+{% if logs %}
+<table class="tc-table">
+  <thead>
+    <tr>
+      <th style="width:17%;">Date</th>
+      <th style="width:15%;">Action</th>
+      <th style="width:53%;">Comments</th>
+      <th style="width:15%;">User</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for l in logs %}
+    <tr>
+      <td class="tc-date">{{ l.created_at|localtime('%m/%d/%Y %I:%M:%S %p') if l.created_at else '—' }}</td>
+      <td><span class="tc-action">{{ l.action }}</span></td>
+      <td class="tc-comments">{{ l.comments if l.comments else '—' }}</td>
+      <td class="tc-user">
+        {{ l.username or '—' }}
+        {% if l.ip_address %}<span class="tc-ip">{{ l.ip_address }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tc-empty">No activity recorded for this test yet.</div>
+{% endif %}
+
+</body>
+</html>

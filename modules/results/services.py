@@ -6,7 +6,7 @@ No HTTP, no flash, no redirect. Pure domain operations.
 from datetime import datetime
 
 from extensions import db
-from core.audit import log_action
+from core.audit import log_action, log_test_activity
 from modules.orders.models import Order, OrderItem, OrderStatus
 
 
@@ -33,9 +33,15 @@ def save_order_results(order, form, user):
     was_approved = (order.status == OrderStatus.APPROVED)
     was_correction = (order.status == OrderStatus.CORRECTION)
     old_values = {i.id: i.result_value for i in order.items}
+    entered_items = []
 
     # --- 1. Apply submitted values ---
+    from modules.orders.services import RESULTS_EXCLUDED
     for item in order.items:
+        # Stay-in-place holds and received-not-started tests are never
+        # written by result entry.
+        if item.status in RESULTS_EXCLUDED:
+            continue
         key_v = f'result_value_{item.id}'
         key_n = f'result_notes_{item.id}'
         # SKIP items not present in the form ? prevents wiping previously-saved values
@@ -45,6 +51,7 @@ def save_order_results(order, form, user):
         notes = form.get(key_n, '').strip()
         item.result_value = value or None
         item.result_notes = notes or None
+        entered_items.append(item)
 
     # --- 1b. Apply PCR extended fields (if any were in the form) ---
     _save_pcr_fields(form, order)
@@ -69,10 +76,25 @@ def save_order_results(order, form, user):
         order.reported_at = None
         order.reported_by_id = None
 
+        # Only un-verify the tests whose results actually changed —
+        # approved sibling tests must keep their verification.
+        changed_ids = {i.id for i in order.items
+                       if old_values.get(i.id) != i.result_value}
         for top in order.top_level_items:
-            if top.is_verified:
+            if not top.is_verified:
+                continue
+            touched = (top.id in changed_ids or
+                       any(c.id in changed_ids for c in top.children))
+            if touched:
                 top.verified_at = None
                 top.verified_by_id = None
+
+        for top in order.top_level_items:
+            touched = (top.id in changed_ids or
+                       any(c.id in changed_ids for c in top.children))
+            if touched:
+                log_test_activity(top, 'Conducted',
+                                  comments=top.result_notes, user=user)
 
         db.session.commit()
         log_action(
@@ -107,6 +129,15 @@ def save_order_results(order, form, user):
     # Stamp a reporting time if none exists yet (see save_item_result).
     if not order.reported_at:
         order.reported_at = datetime.utcnow()
+
+    if something_changed:
+        seen = set()
+        for it in entered_items:
+            top = it if it.parent_item_id is None else it.parent
+            if top is not None and top.id not in seen:
+                seen.add(top.id)
+                log_test_activity(top, 'Conducted',
+                                  comments=top.result_notes, user=user)
 
     db.session.commit()
     log_action(
@@ -262,6 +293,9 @@ def save_pcr_result(item, form, user):
             order.correction_at = None
             order.correction_by_id = None
             order.correction_note = None
+
+    top = item if item.parent_item_id is None else item.parent
+    log_test_activity(top or item, 'Conducted', user=user)
 
     db.session.commit()
     return r
@@ -534,10 +568,12 @@ def save_item_result(item, form, user):
         order.status = OrderStatus.COMPLETED
         order.reported_at = None
         order.reported_by_id = None
-        for top in order.top_level_items:
-            if top.is_verified:
-                top.verified_at = None
-                top.verified_by_id = None
+        # Only un-verify the test that was actually edited — approved
+        # sibling tests keep their verification.
+        top = item if item.parent_item_id is None else item.parent
+        if top is not None and top.is_verified:
+            top.verified_at = None
+            top.verified_by_id = None
 
     # If was CORRECTION and nothing needs correction anymore ? flip to COMPLETED
     still_correction = any(
@@ -555,6 +591,10 @@ def save_item_result(item, form, user):
     # show 'Reporting Date: -' for orders saved before approval.
     if not order.reported_at:
         order.reported_at = now
+
+    top = item if item.parent_item_id is None else item.parent
+    log_test_activity(top or item, 'Conducted',
+                      comments=(top or item).result_notes, user=user)
 
     db.session.commit()
     log_action('result', 'order_item', item.id,

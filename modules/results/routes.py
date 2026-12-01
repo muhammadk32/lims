@@ -79,9 +79,13 @@ def enter(order_id):
     # Verified (approved) items are hidden by default — they still
     # require no result entry. ?show_verified=1 reveals them read-only.
     show_verified = request.args.get('show_verified') == '1'
+    from modules.orders.services import RESULTS_EXCLUDED
     top_items = order.top_level_items
     verified_items = [i for i in top_items if i.is_verified]
-    active_items = [i for i in top_items if not i.is_verified]
+    # Stay-in-place holds and received-not-started tests are held out
+    # of result entry.
+    active_items = [i for i in top_items
+                    if not i.is_verified and i.status not in RESULTS_EXCLUDED]
     items = top_items if show_verified else active_items
 
     return render_template(
@@ -208,6 +212,13 @@ def enter_pcr(item_id):
     """ADAM-style extended entry: specimen, viral load, tabs with
     Method / Suggestion / Interpretation / Comments."""
     item = OrderItem.query.get_or_404(item_id)
+    from modules.orders.services import RESULTS_EXCLUDED, ITEM_ACTIONS
+    if item.status in RESULTS_EXCLUDED:
+        flash(f'{item.test.name} is not ready for result entry '
+              f'({ITEM_ACTIONS.get(item.status, item.status)}) — '
+              'it must pass through Sample Receiving / Test In Process first.',
+              'warning')
+        return redirect(url_for('results.index'))
     from .models import Result
     r = Result.query.filter_by(order_item_id=item.id).first()
 
@@ -230,6 +241,13 @@ def enter_pcr(item_id):
 def enter_item(item_id):
     """ADAM-style single-test entry page."""
     item = OrderItem.query.get_or_404(item_id)
+    from modules.orders.services import RESULTS_EXCLUDED, ITEM_ACTIONS
+    if item.status in RESULTS_EXCLUDED:
+        flash(f'{item.test.name} is not ready for result entry '
+              f'({ITEM_ACTIONS.get(item.status, item.status)}) — '
+              'it must pass through Sample Receiving / Test In Process first.',
+              'warning')
+        return redirect(url_for('results.index'))
 
     if request.method == 'POST':
         fmt_post = (item.test.result_format or '').lower()

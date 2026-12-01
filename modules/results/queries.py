@@ -23,8 +23,13 @@ def pending_items_for_order(order):
     Items already verified are hidden.
     """
     result = []
+    from modules.orders.services import RESULTS_EXCLUDED
     for top in order.top_level_items:
         if top.is_verified:
+            continue
+        # Stay-in-place holds AND received-but-not-started tests are
+        # held out of the results pipeline entirely.
+        if top.status in RESULTS_EXCLUDED:
             continue
 
         # Correction flag on the top-level item itself → always pending.

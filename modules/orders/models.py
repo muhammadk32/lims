@@ -430,6 +430,13 @@ class OrderItem(BaseModel):
     correction_at = db.Column(db.DateTime, nullable=True)
     correction_by_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
+    # ---- Reception/lab action + free-text comment (Daily Ledger) ----
+    # `status` above stores the selected action key
+    # (in_process / sample_to_come / test_delayed / problem_in_sample /
+    # sample_repeat / patient_refused). action_note holds the comment.
+    action_note = db.Column(db.Text, nullable=True)
+    is_delayed = db.Column(db.Boolean, nullable=False, default=False)
+
     test = db.relationship('Test')
     verified_by = db.relationship('User', foreign_keys=[verified_by_id])
     correction_by = db.relationship('User', foreign_keys=[correction_by_id])
@@ -567,3 +574,24 @@ class OrderItem(BaseModel):
     def __repr__(self):
         kind = 'CHILD' if self.is_child else 'TOP'
         return f'<OrderItem {kind} test={self.test_id} price={self.price}>'
+
+
+class TestActivityLog(BaseModel):
+    """Per-test audit trail shown in the Daily Ledger / Reports
+    'test comments' popup. One row per lifecycle event."""
+    __tablename__ = 'test_activity_log'
+
+    order_item_id = db.Column(
+        db.Integer,
+        db.ForeignKey('order_items.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    action = db.Column(db.String(60), nullable=False)
+    comments = db.Column(db.Text, nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    username = db.Column(db.String(80), nullable=True)
+    ip_address = db.Column(db.String(45), nullable=True)
+
+    order_item = db.relationship('OrderItem', backref='activity_logs')
+    user = db.relationship('User', foreign_keys=[user_id])

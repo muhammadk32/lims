@@ -5,7 +5,7 @@ No HTTP, no flash, no redirect. Pure domain operations.
 from datetime import datetime
 
 from extensions import db
-from core.audit import log_action
+from core.audit import log_action, log_test_activity
 from modules.referrals.services import upsert_referral
 from .models import Order, OrderItem, OrderStatus
 from .queries import (
@@ -334,6 +334,11 @@ def create_order(patient, tests, form, user):
         except Exception as e:
             print(f'[orders.services] referral upsert failed: {e}')
 
+    # Per-test activity log — registration puts every test at
+    # 'Sample To Come' on its audit trail.
+    for _it in order.top_level_items:
+        log_test_activity(_it, 'Sample To Come', user=user)
+
     db.session.commit()
 
     log_action(
@@ -443,6 +448,17 @@ def approve_order(order, user):
     order.reported_at = datetime.utcnow()
     order.reported_by_id = user.id
     order.correction_note = None
+
+    # Consume any Daily Ledger action / workflow flags — approved tests
+    # leave the lab worklists and their badges return to normal.
+    for it in order.items:
+        if it.status in ITEM_ACTIONS or it.status == 'result_entry':
+            it.status = 'pending'
+            it.is_delayed = False
+
+    for it in order.top_level_items:
+        log_test_activity(it, 'Approved Report', user=user)
+
     db.session.commit()
 
     log_action('approve', 'order', order.id,
@@ -1002,6 +1018,93 @@ def un_cancel_order(order, user):
     log_action('un_cancel', 'order', order.id,
                f'Un-cancelled {order.order_code} — reversed refund {refund_total:.2f}')
     return True, None, refund_total
+
+
+# ============================================================
+# Per-test action + comment (Daily Ledger expandable rows)
+# ============================================================
+ITEM_ACTIONS = {
+    'in_process':        'Test In Process',
+    'sample_to_come':    'Sample To Come',
+    'test_delayed':      'Test Delayed',
+    'problem_in_sample': 'Problem in Sample',
+    'sample_repeat':     'Sample Repeat',
+    'patient_refused':   'Patient Refused',
+}
+
+# Stay-in-place actions — a test with one of these statuses is held OUT
+# of every lab worklist (receiving / in-process / results / verification)
+# until it is explicitly moved back via Sample To Come or Test In Process.
+HOLD_ACTIONS = {'test_delayed', 'problem_in_sample',
+                'sample_repeat', 'patient_refused'}
+
+# Internal stage: sample received, waiting for the TEST IN PROCESS step.
+# Set by mark_received on Daily-Ledger recollection items so they surface
+# on /lab/in-process and can NEVER skip straight to results entry.
+RECEIVED_STAGE = 'received'
+
+# Statuses excluded from results entry / verification: holds plus tests
+# that were received but not yet started.
+RESULTS_EXCLUDED = HOLD_ACTIONS | {RECEIVED_STAGE}
+
+
+def update_item_action(item, action, comment, user, action_touched=True):
+    """Persist the reception/lab action + comment for one OrderItem.
+
+    `action` must be a key of ITEM_ACTIONS or '' (resets to 'pending').
+    `comment` is stored on item.action_note (free text, never touches
+    result_notes / correction_note so reports and correction flow are
+    unaffected).
+
+    `action_touched=False` means the user only edited the comment —
+    the item's current status/routing flags are left untouched and the
+    activity log records a 'Comment Updated' entry instead.
+
+    Returns (ok, error_message).
+    """
+    order = item.order
+    if not order:
+        return False, 'Item does not belong to any order.'
+    if order.status == OrderStatus.CANCELLED:
+        return False, 'Cannot update tests on a cancelled order.'
+
+    action = (action or '').strip()
+    comment = (comment or '').strip()
+
+    if not action_touched:
+        # Comment-only update — preserve whatever stage the test is in.
+        item.action_note = comment or None
+        log_test_activity(item, 'Comment Updated',
+                          comments=comment, user=user)
+        db.session.commit()
+        return True, None
+
+    if action and action not in ITEM_ACTIONS:
+        return False, 'Invalid action.'
+
+    item.status = action if action else 'pending'
+    item.action_note = comment or None
+    item.is_delayed = (action == 'test_delayed')
+
+    # Any action on a verified test means rework — unlock it so it
+    # re-enters the results/verify pipeline (per-item only).
+    if action and item.is_verified:
+        item.verified_at = None
+        item.verified_by_id = None
+
+    log_test_activity(
+        item,
+        ITEM_ACTIONS.get(action) or 'Comment Updated',
+        comments=comment, user=user)
+
+    db.session.commit()
+    log_action(
+        'update', 'order_item', item.id,
+        f'Set action "{ITEM_ACTIONS.get(action, "Select Here")}" '
+        f'on item {item.id} of order {order.order_code}',
+        extra={'order_id': order.id, 'action': action or None},
+    )
+    return True, None
 
 
 def recalculate_commissions(date_from=None, date_to=None):

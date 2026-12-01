@@ -28,11 +28,14 @@ def default_date_range():
 def get_verify_queue_items(q, date_from, date_to):
     """Return list of OrderItem candidates: top-level, non-cancelled,
     within date range, matching optional search, not yet verified."""
+    from modules.orders.services import RESULTS_EXCLUDED
+
     query = (
         OrderItem.query
         .join(Order, OrderItem.order_id == Order.id)
         .filter(OrderItem.parent_item_id.is_(None))
         .filter(Order.status != OrderStatus.CANCELLED)
+        .filter(~OrderItem.status.in_(tuple(RESULTS_EXCLUDED)))
         .filter(db.func.date(Order.created_at).between(date_from, date_to))
     )
 
@@ -71,10 +74,12 @@ def load_items_for_action(item_ids, require_ready):
     require_ready=True  → only items that are verifiable AND not verified
     require_ready=False → items that are verifiable OR already verified
     """
+    from modules.orders.services import RESULTS_EXCLUDED
+
     valid, skipped = [], 0
     for iid in item_ids:
         item = OrderItem.query.get(iid)
-        if not item or item.is_child:
+        if not item or item.is_child or item.status in RESULTS_EXCLUDED:
             skipped += 1
             continue
 

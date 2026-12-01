@@ -199,6 +199,8 @@ table[class$="-table"] tbody td {
   </div>
 
   <form method="GET" class="sr-filter">
+    <input type="date" name="date_from" value="{{ date_from }}" title="From date">
+    <input type="date" name="date_to" value="{{ date_to }}" title="To date">
     <input type="text" name="q" value="{{ q }}" placeholder="Search Lab # / patient name">
     <button type="submit" class="sr-btn sr-btn-primary">Search</button>
     {% if q %}<a href="{{ url_for('lab.receiving') }}" class="sr-btn">Clear</a>{% endif %}
@@ -226,7 +228,14 @@ table[class$="-table"] tbody td {
         <td><b>{{ o.patient_display_name }}</b></td>
         <td>{{ o.patient.patient_code }}</td>
         <td>{{ o.created_at | localtime('%d-%b-%Y %I:%M %p') }}</td>
-        <td class="text-center">{{ o.top_level_items | length }}</td>
+        <td class="text-center">
+          {{ o.top_level_items | length }}
+          {% for it in o.action_items|default([]) %}
+          <div style="font-size:0.65rem; font-weight:600; color:#664d03; white-space:nowrap;">
+            {{ it.test.name if it.test else 'Test' }} — {{ action_labels.get(it.status, it.status) }}
+          </div>
+          {% endfor %}
+        </td>
         <td><span class="sr-badge-pending">Sample To Come</span></td>
         <td class="text-end">
           <form method="POST" action="{{ url_for('lab.mark_received', order_id=o.id) }}"

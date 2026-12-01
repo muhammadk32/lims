@@ -16,7 +16,7 @@ from flask_login import login_required, current_user
 
 from core.decorators import permission_required
 from . import orders_bp
-from .models import Order, OrderStatus
+from .models import Order, OrderItem, OrderStatus
 from . import queries as q
 from . import services as svc
 
@@ -273,6 +273,59 @@ def api_doctors():
 @login_required
 def api_test_prices():
     return jsonify(q.test_price_map())
+
+
+@orders_bp.route('/item/<int:item_id>/action', methods=['POST'])
+@login_required
+@permission_required('update_order_status')
+def update_item_action(item_id):
+    """AJAX: save the per-test action + comment from the Daily Ledger
+    expandable rows. Returns JSON; the page updates the row in place."""
+    item = OrderItem.query.get_or_404(item_id)
+    action = request.form.get('action', '').strip()
+    comment = request.form.get('comment', '').strip()
+    action_touched = request.form.get('action_touched', '1') == '1'
+
+    ok, error = svc.update_item_action(
+        item, action, comment, current_user,
+        action_touched=action_touched)
+    if not ok:
+        return jsonify({'ok': False, 'error': error}), 400
+
+    return jsonify({
+        'ok': True,
+        'status': item.status,
+        'action_note': item.action_note,
+        'is_delay': bool(item.is_delayed),
+    })
+
+
+# ============================================================
+# TEST COMMENTS / ACTIVITY LOG (popup)
+# ============================================================
+@orders_bp.route('/test-comments/<int:item_id>')
+@login_required
+@permission_required('view_orders')
+def test_comments(item_id):
+    """Standalone popup: audit trail for one child test item."""
+    item = OrderItem.query.get_or_404(item_id)
+    order = item.order
+    from .models import TestActivityLog
+    logs = (TestActivityLog.query
+            .filter_by(order_item_id=item.id)
+            .order_by(TestActivityLog.created_at.asc(),
+                      TestActivityLog.id.asc())
+            .all())
+    patient = order.patient if order else None
+    reference = None
+    if order:
+        reference = (order.referred_by_name
+                     or (order.doctor.full_name if order.doctor else None))
+    return render_template(
+        'orders/test_comments.html',
+        item=item, order=order, patient=patient, logs=logs,
+        reference=reference, client_ip=request.remote_addr,
+    )
 
 
 # ============================================================

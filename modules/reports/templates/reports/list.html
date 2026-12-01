@@ -1484,7 +1484,7 @@ html body table.rp-sub-table td:nth-child(8) a {
                     {% if it.is_verified %}Yes{% else %}No{% endif %}
                   </td>
                   <td style="border: 1px solid #a3b8d4; padding: 4px 6px; text-align: center; font-size: 0.75rem;">No</td>
-                  <td style="border: 1px solid #a3b8d4; padding: 4px 6px; text-align: center; font-size: 0.75rem;"><i class="bi bi-file-earmark-text"></i></td>
+                  <td style="border: 1px solid #a3b8d4; padding: 4px 6px; text-align: center; font-size: 0.75rem;"><a href="#" title="Test Comments / Activity Log" onclick="window.open('{{ url_for('orders.test_comments', item_id=it.id) }}', '_blank', 'width=950,height=600,scrollbars=yes'); return false;"><i class="bi bi-file-earmark-text" style="color:#0d6efd; cursor:pointer;"></i></a></td>
                 </tr>
                 {% endfor %}
               </tbody>

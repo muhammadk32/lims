@@ -53,3 +53,48 @@ def log_action(action: str, entity: str, entity_id=None, summary: str = '', extr
         except Exception:
             pass
         print(f'[audit] failed: {e}')
+
+
+def log_test_activity(order_item, action: str, comments: str = '', user=None):
+    """Append a row to the per-test activity log (TestActivityLog).
+
+    Accepts an OrderItem instance or a bare item id. Safe to call
+    anywhere — never raises, logging must not break the app.
+    """
+    try:
+        from modules.orders.models import TestActivityLog
+
+        item_id = getattr(order_item, 'id', order_item)
+        if not item_id:
+            return
+
+        uid = uname = None
+        u = user
+        if u is None and has_request_context():
+            u = current_user if getattr(current_user, 'is_authenticated', False) else None
+        if u is not None:
+            uid = getattr(u, 'id', None)
+            uname = getattr(u, 'username', None)
+
+        ip = None
+        if has_request_context():
+            ip = request.headers.get('X-Forwarded-For', request.remote_addr)
+            if ip and ',' in ip:
+                ip = ip.split(',')[0].strip()
+            ip = (ip or '')[:45] or None
+
+        db.session.add(TestActivityLog(
+            order_item_id=item_id,
+            action=(action or '')[:60],
+            comments=(comments or '').strip() or None,
+            user_id=uid,
+            username=uname,
+            ip_address=ip,
+        ))
+        db.session.commit()
+    except Exception as e:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        print(f'[audit] test-activity log failed: {e}')

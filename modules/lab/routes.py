@@ -15,7 +15,7 @@ from flask_login import login_required, current_user
 
 from extensions import db
 from core.decorators import permission_required
-from core.audit import log_action
+from core.audit import log_action, log_test_activity
 from . import lab_bp
 from . import queries as q
 from . import services as svc
@@ -30,6 +30,33 @@ def _deny(msg):
         return None
     flash(msg, 'danger')
     return redirect(url_for('dashboard.index'))
+
+
+def _attach_action_items(orders, actions=None):
+    """Attach each order's tests that carry a Daily Ledger action
+    (item.status set via the /orders/ expandable rows).
+
+    Only real action keys count — legacy rows use status values like
+    'completed' which are NOT Daily Ledger actions. `actions` optionally
+    restricts which action keys are attached (per-worklist filtering).
+    """
+    from modules.orders.models import OrderItem
+    from modules.orders.services import ITEM_ACTIONS
+
+    keys = list(actions) if actions else list(ITEM_ACTIONS.keys())
+    ids = [o.id for o in orders]
+    if not ids:
+        return
+    rows = (OrderItem.query
+            .filter(OrderItem.order_id.in_(ids),
+                    OrderItem.status.in_(keys))
+            .order_by(OrderItem.id)
+            .all())
+    by_order = {}
+    for it in rows:
+        by_order.setdefault(it.order_id, []).append(it)
+    for o in orders:
+        o.action_items = by_order.get(o.id, [])
 
 
 # ============================================================
@@ -182,12 +209,41 @@ def bulk_send_back():
 @login_required
 @permission_required('receive_samples')
 def receiving():
-    """List orders awaiting sample collection."""
-    from modules.orders.models import Order, OrderStatus
-    from sqlalchemy import or_
+    """List orders awaiting sample collection.
+
+    Order-level: status PENDING. Plus any order containing a test
+    flagged on the Daily Ledger for (re)collection — sample_to_come.
+    The other Daily Ledger actions (problem_in_sample / sample_repeat /
+    patient_refused / test_delayed) are stay-in-place statuses and do
+    NOT route here.
+    """
+    from modules.orders.models import Order, OrderStatus, OrderItem
+    from modules.orders.services import ITEM_ACTIONS
+    from modules.lab import queries as lab_q
+    from sqlalchemy import or_, and_
+    from datetime import timedelta as _td
 
     q = request.args.get('q', '').strip()
-    query = Order.query.filter(Order.status == OrderStatus.PENDING)
+    today = date.today()
+    default_from = today - _td(days=30)
+    date_from = lab_q.parse_date(
+        request.args.get('date_from', '').strip(), default_from)
+    date_to = lab_q.parse_date(
+        request.args.get('date_to', '').strip(), today)
+
+    collection_actions = ('sample_to_come',)
+    flagged = (db.session.query(OrderItem.order_id)
+               .filter(OrderItem.status.in_(collection_actions)))
+    in_range = and_(db.func.date(Order.created_at) >= date_from,
+                    db.func.date(Order.created_at) <= date_to)
+    query = (Order.query
+             .filter(Order.status != OrderStatus.CANCELLED)
+             .filter(or_(
+                 # Explicitly flagged from Daily Ledger — always visible
+                 Order.id.in_(flagged),
+                 # Normal flow: recently registered orders only
+                 and_(in_range, Order.status == OrderStatus.PENDING),
+             )))
     if q:
         like = f'%{q}%'
         query = query.join(Order.patient).filter(or_(
@@ -195,27 +251,68 @@ def receiving():
             Order.patient.has(full_name=q) if False else Order.order_code.ilike(like),
         ))
     orders = query.order_by(Order.created_at.desc()).all()
+    _attach_action_items(orders, actions=collection_actions)
 
-    return render_template('lab/receiving.html', orders=orders, q=q)
+    return render_template('lab/receiving.html', orders=orders, q=q,
+                           action_labels=ITEM_ACTIONS,
+                           date_from=date_from.strftime('%Y-%m-%d'),
+                           date_to=date_to.strftime('%Y-%m-%d'))
 
 
 @lab_bp.route('/receiving/<int:order_id>/mark', methods=['POST'])
 @login_required
 @permission_required('receive_samples')
 def mark_received(order_id):
-    """Flip a PENDING order to COLLECTED and stamp sample_collected_at."""
-    from modules.orders.models import Order, OrderStatus
+    """Flip a PENDING order to COLLECTED and stamp sample_collected_at.
+
+    Also handles Daily Ledger recollection flags: tests marked
+    sample_to_come have their action consumed and are un-verified for
+    rework, even on orders that are not PENDING (order status itself is
+    untouched). Stay-in-place actions (problem_in_sample / sample_repeat /
+    patient_refused) are never consumed here.
+    """
+    from modules.orders.models import Order, OrderStatus, OrderItem
     from datetime import datetime as _dt
     from extensions import db
 
     order = Order.query.get_or_404(order_id)
+    was_pending = (order.status == OrderStatus.PENDING)
+    collection_actions = ('sample_to_come',)
+    flagged = OrderItem.query.filter(
+        OrderItem.order_id == order.id,
+        OrderItem.status.in_(collection_actions)).all()
+
+    if order.status != OrderStatus.PENDING and not flagged:
+        flash(f'Lab # {order.order_code} is not pending.', 'warning')
+        return redirect(url_for('lab.receiving'))
+
     if order.status == OrderStatus.PENDING:
         order.status = OrderStatus.COLLECTED
+    if not order.sample_collected_at:
         order.sample_collected_at = _dt.utcnow()
-        db.session.commit()
-        flash(f'Sample for Lab # {order.order_code} marked as received.', 'success')
+
+    # Received tests enter the 'received' stage — they MUST pass through
+    # /lab/in-process (TEST IN PROCESS click) before results entry.
+    from modules.orders.services import RECEIVED_STAGE
+    for it in flagged:
+        it.status = RECEIVED_STAGE
+        it.is_delayed = False
+        it.verified_at = None
+        it.verified_by_id = None
+
+    # Per-test activity log — a pending order receives all its tests
+    # EXCEPT stay-in-place holds; otherwise only flagged tests are logged.
+    from modules.orders.services import HOLD_ACTIONS
+    if was_pending:
+        log_targets = [t for t in order.top_level_items
+                       if t.status not in HOLD_ACTIONS]
     else:
-        flash(f'Lab # {order.order_code} is not pending.', 'warning')
+        log_targets = flagged
+    for it in log_targets:
+        log_test_activity(it, 'Received Sample', user=current_user)
+
+    db.session.commit()
+    flash(f'Sample for Lab # {order.order_code} marked as received.', 'success')
     return redirect(url_for('lab.receiving'))
 
 
@@ -226,11 +323,40 @@ def mark_received(order_id):
 @login_required
 @permission_required('process_tests')
 def in_process():
-    """List orders where samples are received but results are pending."""
+    """List orders where samples are received but results are pending.
+
+    Order-level: status COLLECTED. Plus any order containing a test
+    flagged on the Daily Ledger as in process — in_process, plus
+    'received' tests waiting for their TEST IN PROCESS click.
+    test_delayed and the other stay-in-place actions do NOT route here.
+    """
     from modules.orders.models import Order, OrderStatus, OrderItem
+    from modules.orders.services import ITEM_ACTIONS
+    from modules.lab import queries as lab_q
+    from sqlalchemy import or_, and_
 
     q = request.args.get('q', '').strip()
-    query = Order.query.filter(Order.status == OrderStatus.COLLECTED)
+    from datetime import timedelta as _td
+    today = date.today()
+    default_from = today - _td(days=30)
+    date_from = lab_q.parse_date(
+        request.args.get('date_from', '').strip(), default_from)
+    date_to = lab_q.parse_date(
+        request.args.get('date_to', '').strip(), today)
+
+    process_actions = ('in_process', 'received')
+    flagged = (db.session.query(OrderItem.order_id)
+               .filter(OrderItem.status.in_(process_actions)))
+    in_range = and_(db.func.date(Order.created_at) >= date_from,
+                    db.func.date(Order.created_at) <= date_to)
+    query = (Order.query
+             .filter(Order.status != OrderStatus.CANCELLED)
+             .filter(or_(
+                 # Explicitly flagged from Daily Ledger — always visible
+                 Order.id.in_(flagged),
+                 # Normal flow: recently collected orders only
+                 and_(in_range, Order.status == OrderStatus.COLLECTED),
+             )))
     if q:
         like = f'%{q}%'
         query = query.join(Order.patient).filter(
@@ -238,8 +364,15 @@ def in_process():
             (Order.patient.has(full_name=q) if False else Order.order_code.ilike(like))
         )
     orders = query.order_by(Order.created_at.desc()).all()
+    _attach_action_items(orders, actions=process_actions)
 
-    return render_template('lab/in_process.html', orders=orders, q=q)
+    from modules.orders.services import ITEM_ACTIONS as _IA
+    action_labels = dict(_IA, received='Sample Received')
+
+    return render_template('lab/in_process.html', orders=orders, q=q,
+                           action_labels=action_labels,
+                           date_from=date_from.strftime('%Y-%m-%d'),
+                           date_to=date_to.strftime('%Y-%m-%d'))
 
 
 # ============================================================
@@ -254,10 +387,49 @@ def start_test(order_id):
     from extensions import db
 
     order = Order.query.get_or_404(order_id)
+    from modules.orders.models import OrderItem
+    was_collected = (order.status == OrderStatus.COLLECTED)
+
+    # Orders can appear here two ways: normal flow (status COLLECTED)
+    # or Daily Ledger test actions (in_process / received).
+    has_flagged = OrderItem.query.filter(
+        OrderItem.order_id == order.id,
+        OrderItem.status.in_(('in_process', 'received'))).first() is not None
+
     if order.status == OrderStatus.COLLECTED:
         order.status = OrderStatus.IN_PROCESS
         db.session.commit()
         flash(f'Order {order.order_code} moved to Test In Process.', 'success')
-    else:
+    elif not has_flagged:
         flash(f'Order {order.order_code} cannot be started.', 'warning')
-    return redirect(url_for('lab.in_process'))
+        return redirect(url_for('lab.in_process'))
+
+    # A flagged test on a finished/approved order is rework — clear its
+    # verification so it re-enters the results/verify pipeline, and consume
+    # the in-process action so the test leaves the /lab/in-process worklist
+    # (it now belongs to result entry).
+    flagged_items = OrderItem.query.filter(
+        OrderItem.order_id == order.id,
+        OrderItem.status.in_(('in_process', 'received'))).all()
+    for it in flagged_items:
+        it.status = 'result_entry'
+        if it.verified_at is not None:
+            it.verified_at = None
+            it.verified_by_id = None
+
+    # Per-test activity log — a collected order starts all its tests
+    # EXCEPT stay-in-place holds; a flagged order starts only flagged tests.
+    from modules.orders.services import HOLD_ACTIONS
+    if was_collected:
+        log_targets = [t for t in order.top_level_items
+                       if t.status not in HOLD_ACTIONS]
+    else:
+        log_targets = flagged_items
+    for it in log_targets:
+        log_test_activity(it, 'Test In Process', user=current_user)
+
+    if flagged_items or was_collected:
+        db.session.commit()
+
+    # Advance straight to result entry for the tests that need work.
+    return redirect(url_for('results.enter', order_id=order.id))

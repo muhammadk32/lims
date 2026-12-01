@@ -5,7 +5,7 @@ No HTTP, no flash, no redirect. Pure domain operations.
 from datetime import datetime
 
 from extensions import db
-from core.audit import log_action
+from core.audit import log_action, log_test_activity
 from modules.orders.models import Order, OrderItem, OrderStatus
 
 
@@ -40,6 +40,11 @@ def approve_items(items, user):
         item.verified_at = now
         item.verified_by_id = user.id
         item.correction_note = None
+        # Consume any Daily Ledger action flag — the test is approved,
+        # so it must leave the in-process/receiving worklists and its
+        # badge on /orders/ falls back to the approved state.
+        item.status = 'pending'
+        item.is_delayed = False
 
     touched_order_ids = {i.order_id for i in items}
     for oid in touched_order_ids:
@@ -48,6 +53,9 @@ def approve_items(items, user):
             order.status = OrderStatus.APPROVED
             order.reported_at = now
             order.reported_by_id = user.id
+
+    for item in items:
+        log_test_activity(item, 'Approved Report', user=user)
 
     db.session.commit()
 
