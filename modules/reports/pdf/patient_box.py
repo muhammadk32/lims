@@ -47,8 +47,7 @@ def _patient_info_table(order, width=None):
     gender = order.patient_display_gender or '-'
     age_gender = f'{age_str} / {gender}'
 
-    doctor_name = order.referred_by_name or (
-        order.doctor.full_name if order.doctor else '-')
+    doctor_name = order.consultant_name
 
     ref_value = order.company_name or 'Walk-in'
 

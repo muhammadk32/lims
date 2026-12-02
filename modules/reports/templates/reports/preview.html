@@ -159,7 +159,7 @@
         <div class="row-item"><span class="label">Order</span><span>{{ order.order_code }}</span></div>
         <div class="row-item"><span class="label">Order Date</span><span>{{ order.created_at | localtime }}</span></div>
         <div class="row-item"><span class="label">Reported On</span><span>{{ order.updated_at | localtime }}</span></div>
-        <div class="row-item"><span class="label">Doctor</span><span>{{ order.doctor.full_name if order.doctor else '—' }}</span></div>
+        <div class="row-item"><span class="label">Doctor</span><span>{{ order.consultant_name or '—' }}</span></div>
         <div class="row-item"><span class="label">Status</span><span>{{ order.status|capitalize }}</span></div>
       </div>
 

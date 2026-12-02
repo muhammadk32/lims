@@ -118,6 +118,22 @@ class Order(BaseModel):
         lazy='select',
     )
 
+    @property
+    def consultant_name(self):
+        """Referring doctor/consultant explicitly chosen at registration.
+
+        Never falls back to the order creator — legacy rows stored
+        doctor_id = created_by_id when no consultant was selected, so a
+        doctor link equal to created_by is treated as "no consultant".
+        Returns None when nothing was specified (Walk-in / Self).
+        """
+        if self.referred_by_name:
+            return self.referred_by_name
+        doc = self.doctor
+        if doc and self.doctor_id and self.doctor_id != self.created_by_id:
+            return doc.full_name
+        return None
+
     # ---------- Item helpers ----------
     @property
     def item_count(self):

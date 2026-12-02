@@ -1,4 +1,4 @@
-﻿"""Query helpers for management reports — pure data-fetching."""
+"""Query helpers for management reports — pure data-fetching."""
 from datetime import datetime, date
 
 from sqlalchemy import func
@@ -49,7 +49,7 @@ def doctor_report(date_from, date_to):
 
     buckets = {}
     for o in orders:
-        name = o.referred_by_name or (o.doctor.full_name if o.doctor else 'Walk-in')
+        name = o.consultant_name or 'Walk-in'
         if name not in buckets:
             buckets[name] = {
                 'name': name, 'orders': 0, 'tests': 0,
@@ -240,7 +240,7 @@ def doctor_detail_report(referral_name, date_from, date_to):
     # Filter by referral (match either referred_by_name OR doctor.full_name)
     matched = []
     for o in orders:
-        name = o.referred_by_name or (o.doctor.full_name if o.doctor else 'Walk-in')
+        name = o.consultant_name or 'Walk-in'
         if name == referral_name:
             matched.append(o)
 
@@ -292,7 +292,7 @@ def commission_report(date_from, date_to):
     for o in orders:
         if not (o.commission_amount or 0):
             continue
-        name = o.referred_by_name or (o.doctor.full_name if o.doctor else 'Walk-in')
+        name = o.consultant_name or 'Walk-in'
         if name not in buckets:
             buckets[name] = {
                 'name': name, 'orders': 0,
@@ -343,7 +343,7 @@ def commission_detail(referral_name, date_from, date_to):
 
     matched = []
     for o in orders:
-        name = o.referred_by_name or (o.doctor.full_name if o.doctor else 'Walk-in')
+        name = o.consultant_name or 'Walk-in'
         if name == referral_name and (o.commission_amount or 0) > 0:
             matched.append(o)
 
@@ -357,7 +357,7 @@ def commission_detail(referral_name, date_from, date_to):
         pct = 0.0
         try:
             from modules.referrals.models import Referral as _Ref
-            _name = o.referred_by_name or (o.doctor.full_name if o.doctor else None)
+            _name = o.consultant_name
             if _name:
                 _r = _Ref.query.filter(_Ref.name.ilike(_name)).first()
                 if _r:
@@ -435,7 +435,7 @@ def due_report(date_from, date_to):
             'patient': o.patient_display_name,
             'patient_code': o.patient.patient_code,
             'phone': o.patient_display_phone or '-',
-            'referral': o.referred_by_name or (o.doctor.full_name if o.doctor else '-'),
+            'referral': o.consultant_name or '-',
             'net': round(o.final_total or 0, 2),
             'paid': round(o.paid_amount or 0, 2),
             'due': due,

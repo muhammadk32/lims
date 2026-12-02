@@ -319,8 +319,7 @@ def test_comments(item_id):
     patient = order.patient if order else None
     reference = None
     if order:
-        reference = (order.referred_by_name
-                     or (order.doctor.full_name if order.doctor else None))
+        reference = order.consultant_name
     return render_template(
         'orders/test_comments.html',
         item=item, order=order, patient=patient, logs=logs,
@@ -591,8 +590,7 @@ def edit_order(order_id):
     last_payment = max(order.payments, key=lambda p: p.id or 0, default=None)
     edit_meta = {
         'order_code': order.order_code,
-        'referred_by': (order.referred_by_name
-                        or (order.doctor.full_name if order.doctor else '')),
+        'referred_by': (order.consultant_name or ''),
         'company_id': order.company_id or '',
         'company_name': order.company_name or '',
         'sample_date': ((order.sample_collected_at or order.created_at)

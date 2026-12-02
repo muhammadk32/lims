@@ -34,7 +34,7 @@
       <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient_display_phone or '-' }}</div></td>
       <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient_display_age or '-' }} / {{ order.patient_display_gender or '-' }}</div></td>
       <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.created_at | localtime('%d-%b-%Y %I:%M %p') }}</div></td>
-      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.referred_by_name or (order.doctor.full_name if order.doctor else '-') }}</div></td>
+      <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.consultant_name or '-' }}</div></td>
       <td style="padding:2pt 4pt; vertical-align:middle; text-align:center; width:17%;"><div style="font-size:8.5pt; color:#000; line-height:10pt;">{{ order.patient.patient_code }}</div></td>
     </tr>
   </table>

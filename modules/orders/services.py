@@ -157,7 +157,7 @@ def create_order(patient, tests, form, user):
     order = Order(
         order_code=generate_order_code(),
         patient_id=patient.id,
-        doctor_id=doctor_id or user.id,
+        doctor_id=doctor_id,
         status=OrderStatus.PENDING,
         sample_collected_at=sample_collected_at,
         notes=(form.get('notes') or '').strip() or None,
@@ -666,9 +666,10 @@ def update_order(order, form, keep_item_ids, new_test_ids, user):
     ref_name = (form.get('referred_by') or '').strip() or None
     if ref_name is not None:
         try:
-            int(ref_name)
+            order.doctor_id = int(ref_name)
             order.referred_by_name = None
         except (ValueError, TypeError):
+            order.doctor_id = None
             order.referred_by_name = ref_name
             try:
                 upsert_referral(ref_name)
@@ -862,12 +863,14 @@ def update_order_full(order, form, test_ids, user):
             order.doctor_id = int(ref)
             order.referred_by_name = None
         except (ValueError, TypeError):
+            order.doctor_id = None
             order.referred_by_name = ref
             try:
                 upsert_referral(ref)
             except Exception:
                 pass
     elif 'referred_by' in form:
+        order.doctor_id = None
         order.referred_by_name = None
 
     company_id_raw = form.get('company_id') or ''

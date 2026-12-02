@@ -476,7 +476,7 @@ table[class$="-table"] tbody td {
     </div>
     <div class="row-item">
       <span class="key">Referred by:</span>
-      <span class="val">{{ order.doctor.full_name if order.doctor else 'Walk-in' }}</span>
+      <span class="val">{{ order.consultant_name or 'Walk-in' }}</span>
     </div>
     <div class="row-item">
       <span class="key">Tests:</span>

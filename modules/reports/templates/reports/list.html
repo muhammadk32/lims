@@ -1466,7 +1466,7 @@ html body table.rp-sub-table td:nth-child(11) a {
           <td>{{ o.patient.mrn or '—' }}</td>
           <td class="num" style="white-space: nowrap;">{{ o.created_at | localtime('%d/%m/%y %H:%M') }}</td>
           <td class="num" style="white-space: nowrap;">{{ o.patient_display_phone or '—' }}</td>
-          <td>{{ o.referred_by_name or (o.doctor.full_name if o.doctor else '—') }}</td>
+          <td>{{ o.consultant_name or '—' }}</td>
           <td>{{ o.company_name or '—' }}</td>
           </tr>
 
