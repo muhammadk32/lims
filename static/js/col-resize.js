@@ -111,6 +111,8 @@
 
   function ensureResetButton() {
     if (document.getElementById("col-resize-reset")) return;
+    // No resizable tables on this page (e.g. /analytics/ overview) — skip.
+    if (!getTables().length) return;
     const btn = document.createElement("button");
     btn.id = "col-resize-reset";
     btn.textContent = "Reset Columns";

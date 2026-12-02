@@ -3,59 +3,150 @@
 
 {% block head %}
 <style>
-.rh-page { max-width: 1100px; margin: 0 auto; padding: 24px 24px 60px; }
-.rh-title { font-size: 1.4rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
-.rh-sub { color: #6c757d; font-size: 0.85rem; margin-bottom: 24px; }
-.rh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
-.rh-card { display: block; padding: 18px 20px; border: 1px solid #dee2e6; background: #fff;
-           text-decoration: none; color: #212529; transition: all 0.12s; }
-.rh-card:hover { border-color: #198754; background: #f8fff9; transform: translateY(-1px); }
-.rh-card .icon { font-size: 1.5rem; margin-bottom: 8px; display: block; }
-.rh-card .name { font-weight: 700; font-size: 0.95rem; margin-bottom: 3px; }
-.rh-card .desc { font-size: 0.78rem; color: #6c757d; line-height: 1.4; }
+@layer rpt {
+.rpt-page { max-width: 1280px; width: 100%; margin: 0 auto; padding: 0 24px 60px; }
+.rpt-head { margin: 18px 0 22px; }
+.rpt-title { font-size: 1.35rem !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.04em; color: #0f172a; margin: 0 0 4px; }
+.rpt-sub { color: #64748b; font-size: 0.85rem !important; font-weight: 400 !important; margin: 0; }
+
+.rpt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+
+.rpt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #003380;
+  border-radius: 10px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  text-decoration: none;
+  color: #0f172a;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.rpt-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(0, 51, 128, 0.1);
+  border-color: #93c5fd;
+  border-left-color: var(--accent, #003380);
+  color: #0f172a;
+}
+
+/* Category accents */
+.rpt-card.cat-financial  { --accent: #16a34a; border-left-color: #16a34a; }
+.rpt-card.cat-clinical   { --accent: #dc2626; border-left-color: #dc2626; }
+.rpt-card.cat-overview   { --accent: #003380; border-left-color: #003380; }
+.rpt-card.cat-financial .rpt-icon { background: #f0fdf4; color: #16a34a; }
+.rpt-card.cat-clinical  .rpt-icon { background: #fef2f2; color: #dc2626; }
+.rpt-card.cat-overview  .rpt-icon { background: #eff6ff; color: #003380; }
+
+.rpt-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rpt-icon {
+  width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.rpt-name { font-size: 18px !important; font-weight: 800 !important; color: #0f172a !important; line-height: 1.2; letter-spacing: 0.01em; display: block; }
+.rpt-desc { font-size: 12.5px !important; font-weight: 400 !important; color: #475569 !important; line-height: 1.45; margin-bottom: 10px; flex: 1; }
+.rpt-open {
+  font-size: 12.5px !important; font-weight: 600 !important; color: var(--accent, #003380) !important;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.rpt-card:hover .rpt-open { text-decoration: underline; }
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="rh-page">
-  <h1 class="rh-title"><i class="bi bi-bar-chart-line"></i> Reports</h1>
-  <p class="rh-sub">Management and analytical reports — all with Print and Excel export</p>
+<div class="rpt-page">
+  <div class="rpt-head">
+    <h1 class="rpt-title"><i class="bi bi-bar-chart-line"></i> Reports</h1>
+    <p class="rpt-sub">Management and analytical reports — all with Print and Excel export</p>
+  </div>
 
-  <div class="rh-grid">
-    <a class="rh-card" href="{{ url_for('analytics.doctors') }}">
-      <span class="icon text-primary"><i class="bi bi-person-badge"></i></span>
-      <div class="name">Doctor / Referral</div>
-      <div class="desc">Orders, tests, and revenue by referring doctor or external referral.</div>
+  <div class="rpt-grid">
+    <a class="rpt-card cat-financial" href="{{ url_for('billing.index') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-cash-coin"></i></span>
+        <div class="rpt-name">Cash Summary</div>
+      </div>
+      <div class="rpt-desc">Billed, collected, and outstanding totals for any date range.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
 
-    <a class="rh-card" href="{{ url_for('analytics.tests') }}">
-      <span class="icon text-success"><i class="bi bi-clipboard2-pulse"></i></span>
-      <div class="name">Test Volume</div>
-      <div class="desc">Top tests by orders and revenue, broken down by category.</div>
+    <a class="rpt-card cat-financial" href="{{ url_for('analytics.due') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-cash-stack"></i></span>
+        <div class="rpt-name">Due Collection</div>
+      </div>
+      <div class="rpt-desc">All orders with outstanding balance — oldest first. Payment removes the order.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
 
-    <a class="rh-card" href="{{ url_for('analytics.abnormal') }}">
-      <span class="icon text-danger"><i class="bi bi-exclamation-triangle"></i></span>
-      <div class="name">Abnormal Results</div>
-      <div class="desc">Every abnormal result with patient, value, and reference range.</div>
+    <a class="rpt-card cat-financial" href="{{ url_for('analytics.commissions') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-person-badge"></i></span>
+        <div class="rpt-name">Referral Commissions</div>
+      </div>
+      <div class="rpt-desc">Earned, paid, and outstanding commission per referring doctor.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
 
-    <a class="rh-card" href="{{ url_for('analytics.due') }}">
-      <span class="icon text-danger"><i class="bi bi-cash-stack"></i></span>
-      <div class="name">Due Collection</div>
-      <div class="desc">All orders with outstanding balance — oldest first. Payment removes the order.</div>
+    <a class="rpt-card cat-overview" href="{{ url_for('analytics.doctors') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-person-vcard"></i></span>
+        <div class="rpt-name">Doctor / Referral</div>
+      </div>
+      <div class="rpt-desc">Orders, tests, and revenue by referring doctor or external referral.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
 
-    <a class="rh-card" href="{{ url_for('analytics.commissions') }}">
-      <span class="icon text-warning"><i class="bi bi-cash-stack"></i></span>
-      <div class="name">Referral Commissions</div>
-      <div class="desc">Earned, paid, and outstanding commission per referring doctor.</div>
+    <a class="rpt-card cat-overview" href="{{ url_for('analytics.tests') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-clipboard2-pulse"></i></span>
+        <div class="rpt-name">Test Volume</div>
+      </div>
+      <div class="rpt-desc">Top tests by orders and revenue, broken down by category.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
 
-    <a class="rh-card" href="{{ url_for('analytics.daily') }}">
-      <span class="icon text-secondary"><i class="bi bi-calendar-week"></i></span>
-      <div class="name">Daily Summary</div>
-      <div class="desc">One row per day — orders, tests, billed, collected, outstanding.</div>
+    <a class="rpt-card cat-clinical" href="{{ url_for('analytics.abnormal') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-exclamation-triangle"></i></span>
+        <div class="rpt-name">Abnormal Results</div>
+      </div>
+      <div class="rpt-desc">Every abnormal result with patient, value, and reference range.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
+    </a>
+
+    <a class="rpt-card cat-overview" href="{{ url_for('reports.outsourced') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-building"></i></span>
+        <div class="rpt-name">Outsourced</div>
+      </div>
+      <div class="rpt-desc">Tests sent to partner labs — status, cost, and turnaround.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
+    </a>
+
+    <a class="rpt-card cat-overview" href="{{ url_for('analytics.daily') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-calendar-week"></i></span>
+        <div class="rpt-name">Daily Summary</div>
+      </div>
+      <div class="rpt-desc">One row per day — orders, tests, billed, collected, outstanding.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
+    </a>
+
+    <a class="rpt-card cat-clinical" href="{{ url_for('patients.history_by_phone') }}">
+      <div class="rpt-top">
+        <span class="rpt-icon"><i class="bi bi-people"></i></span>
+        <div class="rpt-name">Patient History</div>
+      </div>
+      <div class="rpt-desc">Look up a patient by phone and review their full visit history.</div>
+      <span class="rpt-open">Open Report <i class="bi bi-arrow-right"></i></span>
     </a>
   </div>
 </div>
