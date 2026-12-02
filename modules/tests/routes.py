@@ -624,7 +624,7 @@ def edit_test(test_id):
         flash('Test updated.', 'success')
         if test.is_panel:
             return redirect(url_for('test_settings.panel_edit', panel_id=test.id))
-        return redirect(url_for('tests.view_test', test_id=test.id))
+        return redirect(url_for('tests.index'))
 
     return render_template('tests/form.html', test=test, categories=categories, form={}, ranges=test.reference_ranges or [], labs=_labs_for_test_form())
 

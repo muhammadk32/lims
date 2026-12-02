@@ -505,9 +505,6 @@ strong, b, em, i, small, label, ul, li { font-family: inherit; }
         <tr>
           <td class="test-name">
             {{ item.test.name }}
-            {% if item.has_children %}
-              <span style="font-size:7.5pt; color:#0d6efd;">(Panel)</span>
-            {% endif %}
           </td>
           <td>{{ report_dt.strftime('%d-%b-%Y') }}</td>
           <td class="num">{{ '%.0f'|format(item.price) }}</td>

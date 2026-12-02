@@ -1,42 +1,110 @@
 {% extends 'base.html' %}
 {% block title %}Cash Summary - LabMS{% endblock %}
 
+{% block head %}
+<style>
+  .cs-wrap {
+    margin: 12px 0 0 0;
+    text-align: left;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .cs-card {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    width: fit-content;
+  }
+  .cs-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .cs-field { display: flex; flex-direction: column; gap: 4px; }
+  .cs-field label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #6c757d;
+    margin: 0;
+  }
+  .cs-field input[type="date"] {
+    width: 150px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 0.85rem;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+  }
+  .cs-field input[type="date"]:focus {
+    outline: none;
+    border-color: var(--brand-primary, #0d6efd);
+    box-shadow: 0 0 0 3px rgba(13,110,253,.15);
+  }
+  .cs-btn {
+    height: 36px;
+    padding: 0 18px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: none;
+    border-radius: 6px;
+    background: var(--brand-primary, #0d6efd);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: filter .2s ease, transform .15s ease;
+  }
+  .cs-btn:hover { filter: brightness(0.92); }
+  .cs-btn:active { transform: scale(0.97); }
+  .cs-report {
+    margin-top: 20px;
+    width: 100%;
+    max-width: 100%;
+  }
+  .cs-report .csr-page {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container py-5" style="max-width: 760px;">
+<div class="cs-wrap">
 
-  <div class="text-center mb-4">
-    <h3 class="fw-bold mb-1"><i class="bi bi-cash-coin text-primary"></i> Cash Summary</h3>
-    <p class="text-muted small mb-0">Choose a date range and open the report in a new window</p>
+  <div class="cs-card">
+    <form method="GET" action="/billing/">
+      <div class="cs-row">
+        <div class="cs-field">
+          <label for="cs-from">From date</label>
+          <input type="date" id="cs-from" name="date_from"
+                 value="{{ default_from }}" required>
+        </div>
+        <div class="cs-field">
+          <label for="cs-to">To date</label>
+          <input type="date" id="cs-to" name="date_to"
+                 value="{{ default_to }}" required>
+        </div>
+        <button type="submit" class="cs-btn">
+          <i class="bi bi-file-earmark-bar-graph"></i> Report
+        </button>
+      </div>
+    </form>
   </div>
 
-  <div class="card border-0 shadow-sm">
-    <div class="card-body p-4">
-      <form method="GET" action="/billing/report" target="_blank">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label small fw-semibold text-uppercase text-muted">From date</label>
-            <input type="date" name="date_from" class="form-control form-control-lg"
-                   value="{{ default_from }}" required>
-          </div>
-          <div class="col-md-5">
-            <label class="form-label small fw-semibold text-uppercase text-muted">To date</label>
-            <input type="date" name="date_to" class="form-control form-control-lg"
-                   value="{{ default_to }}" required>
-          </div>
-          <div class="col-md-2">
-            <button type="submit" class="btn btn-primary btn-lg w-100">
-              <i class="bi bi-file-earmark-bar-graph"></i> Report
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-3 small text-muted">
-          <i class="bi bi-info-circle"></i>
-          The report opens in a new tab. Print or save as PDF from there.
-        </div>
-      </form>
-    </div>
+  {% if show_report %}
+  <div class="cs-report">
+    {% include 'billing/_cash_report.html' %}
   </div>
+  {% endif %}
 
 </div>
 {% endblock %}

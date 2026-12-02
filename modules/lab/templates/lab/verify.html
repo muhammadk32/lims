@@ -1292,6 +1292,121 @@ table[class$="-table"] tbody td {
 .lv-right {
   display: none !important;
 }
+
+/* ============================================================
+   MERGED FIRST COLUMN — expand toggle + row checkbox
+   (4-column layout: overrides all earlier nth-child rules)
+   ============================================================ */
+.lv-first-col {
+  text-align: center !important;
+  vertical-align: middle !important;
+  padding: 10px 14px !important;
+  white-space: nowrap;
+}
+.lv-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+/* Header select-all checkbox sits directly above the row checkbox */
+.lv-page .lv-table > thead > tr > th.lv-first-col {
+  text-align: left !important;
+  padding-left: 52px !important;
+}
+
+.lv-page .lv-table > thead > tr > th:nth-child(1) { width: 84px !important; min-width: 84px !important; text-align: left; padding: 10px 14px !important; padding-left: 52px !important; }
+.lv-page .lv-table > thead > tr > th:nth-child(2) { width: 16% !important; }
+.lv-page .lv-table > thead > tr > th:nth-child(3) { width: 16% !important; }
+.lv-page .lv-table > thead > tr > th:nth-child(4) { width: calc(100% - 116px) !important; }
+
+.lv-page .lv-table > tbody > tr.order-row > td:nth-child(1) { width: 84px !important; min-width: 84px !important; text-align: center; padding: 10px 14px !important; }
+.lv-page .lv-table > tbody > tr.order-row > td:nth-child(2) { width: 16% !important; }
+.lv-page .lv-table > tbody > tr.order-row > td:nth-child(3) { width: 16% !important; }
+.lv-page .lv-table > tbody > tr.order-row > td:nth-child(4) { width: calc(100% - 116px) !important; }
+
+/* Generic (non-order-row) cells follow the same 4-col mapping */
+.lv-page .lv-table thead th:nth-child(1),
+.lv-page .lv-table tbody td:nth-child(1) { width: 84px !important; min-width: 84px !important; text-align: center; }
+.lv-page .lv-table thead th:nth-child(2),
+.lv-page .lv-table tbody td:nth-child(2) { width: 16% !important; }
+.lv-page .lv-table thead th:nth-child(3),
+.lv-page .lv-table tbody td:nth-child(3) { width: 16% !important; }
+.lv-page .lv-table thead th:nth-child(4),
+.lv-page .lv-table tbody td:nth-child(4) { width: calc(100% - 116px) !important; }
+
+/* ============================================================
+   SUB-GRID (expanded test table) — checkbox column spacing
+   ============================================================ */
+.lv-page .verify-subgrid > thead > tr > th.col-check,
+.lv-page .verify-subgrid > tbody > tr > td.col-check {
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px !important;
+  text-align: center !important;
+  padding: 10px 14px !important;
+}
+.lv-page .verify-subgrid colgroup col:first-child { width: 56px !important; }
+
+/* ============================================================
+   CONSISTENT CHECKBOX SIZE — whole verify page
+   ============================================================ */
+.lv-page .lv-table thead th input[type="checkbox"],
+.lv-page .lv-table tbody td input[type="checkbox"],
+.lv-page .verify-subgrid thead th input[type="checkbox"],
+.lv-page .verify-subgrid tbody td input[type="checkbox"] {
+  width: 16px !important;
+  height: 16px !important;
+  cursor: pointer;
+  accent-color: #003380;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   MODERN EXPAND TOGGLE BUTTON
+   ============================================================ */
+.lv-page .lv-table .lv-toggle-btn {
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  background: #eff6ff !important;
+  border: 1px solid #bfdbfe !important;
+  color: #003380 !important;
+  font-size: 0.8rem !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 51, 128, 0.08);
+  transition: background-color .22s ease, border-color .22s ease,
+              color .22s ease, transform .22s ease, box-shadow .22s ease;
+}
+.lv-page .lv-table .lv-toggle-btn:hover,
+.lv-page .lv-table .lv-toggle-btn:focus-visible {
+  background: #003380 !important;
+  border-color: #003380 !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 51, 128, 0.32);
+  outline: none;
+}
+.lv-page .lv-table .lv-toggle-btn:active { transform: scale(0.9); }
+
+.lv-page .lv-table .lv-toggle-btn .bi {
+  font-size: 12px;
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1);
+  display: inline-block;
+}
+.lv-page .lv-table .lv-toggle-btn.expanded,
+.lv-page .lv-table .lv-toggle-btn[aria-expanded="true"] {
+  background: #003380 !important;
+  border-color: #003380 !important;
+  color: #fff !important;
+  box-shadow: 0 3px 8px rgba(0, 51, 128, 0.3);
+}
+.lv-page .lv-table .lv-toggle-btn.expanded .bi,
+.lv-page .lv-table .lv-toggle-btn[aria-expanded="true"] .bi {
+  transform: rotate(45deg);   /* plus → × */
+}
 </style>
 {% endblock %}
 
@@ -1350,12 +1465,11 @@ table[class$="-table"] tbody td {
     <table class="lv-table">
       <thead>
         <tr>
-          <th class="lv-toggle-col" style="width:28px; padding:2px;"></th>
-          <th class="center" style="width:32px; padding:2px;">
+          <th class="lv-first-col" style="width:84px; min-width:84px; padding:10px 14px; padding-left:52px;">
             <input type="checkbox" id="checkAll" class="lv-mini-checkbox"
                    onchange="toggleAll(this.checked);">
           </th>
-          <th style="width:90px; padding:3px 5px;">Lab No</th>
+          <th style="width:15%; padding:3px 5px;">Lab No</th>
           <th style="width:90px; padding:3px 5px;">Patient #</th>
           <th style="min-width:0; padding:3px 5px;">Patient Name</th>
         </tr>
@@ -1364,19 +1478,20 @@ table[class$="-table"] tbody td {
         {% for order in orders %}
         {% set has_corr = order.pending_items|selectattr('needs_correction')|list|length > 0 %}
         <tr class="order-row {% if has_corr %}has-correction{% endif %}">
-          <td class="lv-toggle-col">
-            <button type="button" class="lv-toggle-btn"
-                    data-order-id="{{ order.id }}"
-                    onclick="toggleOrder({{ order.id }})">
-              <i class="bi bi-plus-lg"></i>
-            </button>
-          </td>
-          <td class="center">
-            <input type="checkbox" class="lv-mini-checkbox item-check"
-                   value="{{ order.id }}"
-                   data-order-id="{{ order.id }}"
-                   data-items="{{ order.pending_items | map(attribute='id') | join(',') }}"
-                   onchange="toggleSubAll(this, {{ order.id }}); updateBulkCount();">
+          <td class="lv-first-col">
+            <span class="lv-toggle-group">
+              <button type="button" class="lv-toggle-btn"
+                      data-order-id="{{ order.id }}"
+                      onclick="toggleOrder({{ order.id }})"
+                      aria-expanded="false" aria-label="Toggle test details">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+              <input type="checkbox" class="lv-mini-checkbox item-check"
+                     value="{{ order.id }}"
+                     data-order-id="{{ order.id }}"
+                     data-items="{{ order.pending_items | map(attribute='id') | join(',') }}"
+                     onchange="toggleSubAll(this, {{ order.id }}); updateBulkCount();">
+            </span>
           </td>
           <td>
             <a href="{{ url_for('orders.view_order', order_id=order.id) }}" class="lab-link">
@@ -1391,12 +1506,12 @@ table[class$="-table"] tbody td {
         </tr>
 
         <tr class="lv-items-row" id="items-row-{{ order.id }}" style="display:none;">
-          <td colspan="5">
+          <td colspan="4">
             <div class="lv-items-inner" style="padding: 6px 8px;">
               <div style="overflow-x:auto; overflow-y:visible; width:100%;">
               <table class="verify-subgrid">
                 <colgroup>
-                  <col style="width: 4%;">   <!-- Checkbox -->
+                  <col style="width: 56px;">  <!-- Checkbox -->
                   <col style="width: 6%;">   <!-- Code -->
                   <col style="width: 32%;">  <!-- Test Name -->
                   <col style="width: 30%;">  <!-- Comments -->
@@ -1514,11 +1629,11 @@ table[class$="-table"] tbody td {
     if (expanded) {
       row.style.display = 'table-row';
       btn.classList.add('expanded');
-      btn.innerHTML = '<i class="bi bi-dash-lg"></i>';
+      btn.setAttribute('aria-expanded', 'true');
     } else {
       row.style.display = 'none';
       btn.classList.remove('expanded');
-      btn.innerHTML = '<i class="bi bi-plus-lg"></i>';
+      btn.setAttribute('aria-expanded', 'false');
     }
   }
   window.toggleOrder = function (orderId) {

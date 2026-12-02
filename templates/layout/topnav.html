@@ -408,7 +408,6 @@
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
           <a href="{{ url_for('analytics.daily') }}" class="ribbon-btn"><i class="bi bi-calendar-week"></i>Daily Summary</a>
-          <a href="{{ url_for('analytics.index') }}" class="ribbon-btn"><i class="bi bi-grid"></i>All Reports</a>
           {% if can('view_patients') %}
           <a href="{{ url_for('patients.history_by_phone') }}" class="ribbon-btn"><i class="bi bi-people"></i>Patient History</a>
           {% endif %}

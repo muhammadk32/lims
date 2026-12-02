@@ -15,7 +15,8 @@
     highlightIndex: -1,
   };
 
-  let _discountLock = null;
+  // Which discount field the user last typed into: 'percent' | 'amount'
+  let _discountKind = 'percent';
 
   const $lookupPhone = document.getElementById('lookupPhone');
   const $lookupResults = document.getElementById('lookupResults');
@@ -466,27 +467,13 @@
         (t.is_panel ? ' is-panel' : '') +
         (idx === state.highlightIndex ? ' highlighted' : '');
       if (already) div.style.opacity = '0.5';
-      const paramInfo = t.is_panel
-        ? '<span class="badge bg-info-subtle text-info-emphasis ms-2" style="font-size:0.66rem;">' +
-          t.parameter_count + ' params</span>'
-        : '';
       div.innerHTML =
-        '<div class="flex-grow-1">' +
-        '<div class="tsr-name">' +
-        (t.is_panel
-          ? '<i class="bi bi-collection text-primary"></i>'
-          : '<i class="bi bi-droplet text-muted"></i>') +
-        esc(t.name) + paramInfo +
-        '</div>' +
-        '<div class="tsr-meta">' +
-        '<code>' + esc(t.code) + '</code>' +
-        (t.category ? ' · ' + esc(t.category) : '') +
-        (t.unit ? ' · ' + esc(t.unit) : '') +
-        '</div>' +
-        '</div>' +
-        '<div class="tsr-price">' + fmt(t.price) + '</div>' +
-        '<i class="bi bi-plus-circle-fill ms-2 ' +
-        (already ? 'text-secondary' : 'text-success') + '"></i>';
+        '<div class="tsr-name">' + esc(t.name) + '</div>' +
+        '<div class="tsr-side">' +
+        '<span class="tsr-price">' + fmt(t.price) + '</span>' +
+        '<i class="bi bi-plus-circle-fill tsr-add ' +
+        (already ? 'text-secondary' : 'text-success') + '"></i>' +
+        '</div>';
       div.addEventListener('click', () => {
         if (already) return;
         addTest(t);
@@ -689,109 +676,105 @@
     });
   }
 
-  /* ======================== DISCOUNT — linked fields ======================== */
+  /* ======================== DISCOUNT — one-way recalculation ======================== */
+  // Programmatic .value writes never fire 'input', so there is no feedback loop:
+  //   DISCOUNT %  -> recalculateBilling('percent')
+  //   DISCOUNT RS -> recalculateBilling('rupees')
+  //   AMOUNT RECEIVED -> recalculateBilling('received')
+  //   Full button -> recalculateBilling('full')
+  //   basket/rate changes -> recalculateBilling('basket')
   if ($discountPercent) {
     $discountPercent.addEventListener('input', () => {
-      _discountLock = 'percent';
-      updateBilling();
+      _discountKind = 'percent';
+      recalculateBilling('percent');
       refreshCompanyRates();
     });
-    $discountPercent.addEventListener('blur', () => { _discountLock = null; });
   }
   if ($discountAmount) {
     $discountAmount.addEventListener('input', () => {
-      _discountLock = 'amount';
-      updateBilling();
+      _discountKind = 'amount';
+      recalculateBilling('rupees');
     });
-    $discountAmount.addEventListener('blur', () => { _discountLock = null; });
   }
   if ($paymentAmount) {
-    $paymentAmount.addEventListener('input', updateBilling);
+    $paymentAmount.addEventListener('input', () => recalculateBilling('received'));
   }
   if ($fillFullAmount) {
-    $fillFullAmount.addEventListener('click', () => {
-      if ($paymentAmount && $sumTotal) {
-        $paymentAmount.value = $sumTotal.dataset.value || 0;
-        updateBilling();
-      }
-    });
+    $fillFullAmount.addEventListener('click', () => recalculateBilling('full'));
   }
 
   /* ======================== BILLING ======================== */
-  function updateBilling() {
+  // Single entry point for ALL billing recalculation.
+  // source: 'percent' | 'rupees' | 'received' | 'full' | 'basket'
+  // Never dispatches input events, so fields cannot feed back into each other.
+  function recalculateBilling(source) {
     const usingRateList = window._labHasRateList && window._labHasRateList();
-    const subtotal = state.selectedTests.reduce(
-      (s, t) => s + (usingRateList ? (Number(t.company_rate) || 0) : (Number(t.price) || 0)), 0
-    );
-    const rateListDiscount = 0;
+    const itemPrice = t => usingRateList ? (Number(t.company_rate) || 0) : (Number(t.price) || 0);
+    const subtotal = state.selectedTests.reduce((s, t) => s + itemPrice(t), 0);
     const roundedSubtotal = roundMoney(subtotal);
     $sumSubtotal.value = fmt(roundedSubtotal);
 
     const pctInput = $discountPercent;
-    const amtInput = $discountAmount;
+    const rsInput = $discountAmount;
+    const receivedInput = $paymentAmount;
 
-    // ---- Determine the staff-entered discount as a target amount ----
-    let targetDiscount = 0;
-    let enteredPct = 0;
+    // Max discount the basket can possibly carry (every test at its cap)
+    const maxAllowed = state.selectedTests.reduce((s, t) => {
+      const cap = (t.max_discount_percent != null) ? Number(t.max_discount_percent) : 100;
+      return s + itemPrice(t) * cap / 100;
+    }, 0);
 
-    if (_discountLock === 'percent' && pctInput) {
-      enteredPct = clamp(parseFloat(pctInput.value) || 0, 0, 100);
-      targetDiscount = roundedSubtotal * (enteredPct / 100);
-      if (amtInput) amtInput.value = roundMoney(targetDiscount).toFixed(2);
-    } else if (_discountLock === 'amount' && amtInput) {
-      const amt = Math.max(0, parseFloat(amtInput.value) || 0);
-      targetDiscount = Math.min(amt, roundedSubtotal);
-      enteredPct = roundedSubtotal > 0 ? (targetDiscount / roundedSubtotal) * 100 : 0;
-      if (pctInput) pctInput.value = enteredPct.toFixed(2);
+    let totalDiscount = 0;
+    const cappedCodes = [];
+
+    const useAmountMode =
+      source === 'rupees' ||
+      (_discountKind === 'amount' && source !== 'percent');
+
+    if (useAmountMode) {
+      // ---- Rupee mode: absolute discount, clamped to max allowed ----
+      const enteredRs = Math.max(0, parseFloat(rsInput?.value) || 0);
+      totalDiscount = Math.min(enteredRs, maxAllowed);
+      totalDiscount = Math.round(totalDiscount * 100) / 100;
+      if (rsInput) rsInput.value = totalDiscount > 0 ? totalDiscount.toFixed(2) : '';
+      if (pctInput) {
+        pctInput.value = roundedSubtotal > 0
+          ? ((totalDiscount / roundedSubtotal) * 100).toFixed(2)
+          : '0.00';
+      }
     } else {
-      const amt = Math.max(0, parseFloat(amtInput?.value) || 0);
-      const pct = clamp(parseFloat(pctInput?.value) || 0, 0, 100);
-      if (amt > 0) {
-        targetDiscount = Math.min(amt, roundedSubtotal);
-        enteredPct = roundedSubtotal > 0 ? (targetDiscount / roundedSubtotal) * 100 : 0;
-      } else if (pct > 0) {
-        enteredPct = pct;
-        targetDiscount = roundedSubtotal * (pct / 100);
-      }
+      // ---- Percent mode: per-test capped percent ----
+      const requestedPct = clamp(parseFloat(pctInput?.value) || 0, 0, 100);
+      // 'percent' source keeps the user's typed value untouched;
+      // other sources just re-derive the same value (no visible change).
+      state.selectedTests.forEach(t => {
+        const cap = (t.max_discount_percent != null) ? Number(t.max_discount_percent) : null;
+        const appliedPct = (cap != null) ? Math.min(requestedPct, cap) : requestedPct;
+        totalDiscount += itemPrice(t) * appliedPct / 100;
+        if (cap != null && requestedPct > cap) {
+          cappedCodes.push(t.code + ' (max ' + cap + '%)');
+        }
+      });
+      totalDiscount = Math.round(totalDiscount * 100) / 100;
+      if (totalDiscount > roundedSubtotal) totalDiscount = roundedSubtotal;
+      if (rsInput) rsInput.value = totalDiscount > 0 ? totalDiscount.toFixed(2) : '';
     }
 
-    // ---- Apply per-test caps (outsourced tests) ----
-    console.log('[CAP-DEBUG] enteredPct=', enteredPct, 'tests=', state.selectedTests.map(function(t){return {code: t.code, out: t.is_outsourced, cap: t.max_discount_percent};}));
-    let cappedDiscount = 0;
-    let cappedHits = [];
-    state.selectedTests.forEach(t => {
-      const price = Number(t.price) || 0;
-      const cap = (t.is_outsourced && t.max_discount_percent != null)
-        ? Number(t.max_discount_percent)
-        : null;
-      const appliedPct = (cap != null) ? Math.min(enteredPct, cap) : enteredPct;
-      const amt = price * appliedPct / 100;
-      cappedDiscount += amt;
-      if (cap != null && enteredPct > cap) {
-        cappedHits.push({ code: t.code, cap: cap });
-      }
-    });
+    const roundedDiscount = totalDiscount;
 
-    let discountValue = roundMoney(cappedDiscount + rateListDiscount);
-    if (discountValue > roundedSubtotal) discountValue = roundedSubtotal;
-    const roundedDiscount = discountValue;
-    if (window._labHasRateList && window._labHasRateList() && $discountAmount) {
-      // FIXED: removed force-overwrite — honour user's discount input
-    }
-
-    // ---- Show / hide the cap warning banner ----
+    // ---- Non-blocking cap warning banner (percent mode only) ----
     let banner = document.getElementById('capWarningBanner');
-    if (cappedHits.length > 0) {
+    if (cappedCodes.length > 0) {
       if (!banner) {
         banner = document.createElement('div');
         banner.id = 'capWarningBanner';
-        banner.className = 'alert alert-danger py-2 px-3 mb-2';
+        banner.className = 'alert alert-warning py-2 px-3 mb-2';
         banner.style.fontSize = '0.85rem';
         const host = document.getElementById('billingForm');
         if (host && host.parentNode) host.parentNode.insertBefore(banner, host);
       }
-      const list = cappedHits.map(h => h.code + ' (max ' + h.cap + '%)').join(', ');
-      banner.innerHTML = '<i class=\"bi bi-exclamation-triangle-fill\"></i> Discount capped for: <strong>' + list + '</strong>';
+      const list = cappedCodes.join(', ');
+      banner.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> Discount capped for: <strong>' + list + '</strong>';
       banner.style.display = '';
     } else if (banner) {
       banner.style.display = 'none';
@@ -801,21 +784,26 @@
     if ($discountRow) { $discountRow.classList.add('d-none'); $discountRow.style.display = 'none'; }
     if ($sumDiscount) $sumDiscount.value = roundedDiscount > 0 ? ('−' + fmt(roundedDiscount)) : '0';
 
-    const total = Math.max(0, roundedSubtotal - roundedDiscount);
-    $sumTotal.value = fmt(total);
-    $sumTotal.dataset.value = total.toFixed(2);
+    // ---- Net total, amount received, balance due ----
+    const netTotal = Math.max(0, roundedSubtotal - roundedDiscount);
+    $sumTotal.value = fmt(netTotal);
+    $sumTotal.dataset.value = netTotal.toFixed(2);
 
-    if ($paymentAmount && $sumBalance) {
-      const paid = Math.max(0, parseFloat($paymentAmount.value) || 0);
-      const balance = Math.max(0, total - paid);
-      $sumBalance.value = fmt(balance);
-      $sumBalance.classList.toggle('text-danger', balance > 0.001);
-      $sumBalance.classList.toggle('text-success', balance <= 0.001);
+    if (source === 'full' && receivedInput) {
+      receivedInput.value = netTotal.toFixed(2);
     }
+    const received = Math.max(0, parseFloat(receivedInput?.value) || 0);
+    const balance = Math.max(0, netTotal - received);
+    $sumBalance.value = fmt(balance);
+    $sumBalance.classList.toggle('text-danger', balance > 0.001);
+    $sumBalance.classList.toggle('text-success', balance <= 0.001);
 
     updateSubmitState();
   }
 
+  // Backwards-compatible alias: basket/rate-list changes re-derive billing
+  // from whichever discount field the user last edited.
+  function updateBilling() { recalculateBilling('basket'); }
   function updateSubmitState() {
     const nameEl = document.getElementById('fld_patient_name');
     const hasPatient = !!state.selectedPatient ||
@@ -870,13 +858,15 @@
       const amtNow = Math.max(0, parseFloat($discountAmount?.value) || 0);
       const $discountType = document.getElementById('discountType');
       if ($discountType) {
-        if (amtNow > 0) {
+        // 'percent' submits the requested rate (backend re-applies caps);
+        // 'amount' submits the clamped rupee total (backend allocates it
+        // with the same per-test caps). _discountKind tracks which field
+        // the user last typed into.
+        if (_discountKind === 'amount' && amtNow > 0) {
           $discountType.value = 'amount';
-          if ($discountPercent) $discountPercent.value = '0';
           if ($discountAmount) $discountAmount.value = amtNow.toFixed(2);
         } else if (pctNow > 0) {
           $discountType.value = 'percent';
-          if ($discountAmount) $discountAmount.value = '0';
         } else {
           $discountType.value = 'amount';
         }
@@ -1045,6 +1035,7 @@
     setId('discountAmountInput', m.discount_amount);
     setField('discount_reason', m.discount_reason);
     setId('discountType', m.discount_type);
+    _discountKind = (m.discount_type === 'amount') ? 'amount' : 'percent';
     setId('paymentAmount', m.paid_amount);
     setId('paymentMethod', m.payment_method);
     setId('paymentReference', m.payment_reference);

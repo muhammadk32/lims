@@ -177,6 +177,62 @@
 .pr-table tbody td:last-child { border-right: none !important; }
 .pr-table tbody tr:hover td { background: #eaf2ff !important; }
 
+/* ===== Expand / entry icon button (first column) ===== */
+.pr-table tbody td.center:has(.pr-expand) {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+.pr-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #1d4ed8;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .22s ease, border-color .22s ease,
+              color .22s ease, transform .22s ease, box-shadow .22s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.pr-expand:hover,
+.pr-expand:focus-visible {
+  background: #003380;
+  border-color: #003380;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(0, 51, 128, 0.35);
+  transform: translateY(-1px);
+  outline: none;
+}
+.pr-expand:active { transform: translateY(0) scale(0.92); }
+
+.pr-expand-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+  transition: transform .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+/* Expanded / active state: plus rotates into an × */
+.pr-expand.expanded,
+.pr-expand[aria-expanded="true"] {
+  background: #003380;
+  border-color: #003380;
+  color: #fff;
+}
+.pr-expand.expanded .pr-expand-icon,
+.pr-expand[aria-expanded="true"] .pr-expand-icon {
+  transform: rotate(45deg);
+}
+.pr-expand.expanded:hover,
+.pr-expand[aria-expanded="true"]:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  box-shadow: 0 4px 10px rgba(185, 28, 28, 0.35);
+}
+
 /* Status column shading (adjust nth-child if column count differs) */
 .pr-table tbody td:nth-child(7) {
   background-color: #fff8e1 !important;
@@ -268,7 +324,7 @@ table[class$="-table"] tbody td {
   <div class="pr-card">
   <table class="pr-table">
     <colgroup>
-      <col style="width: 40px;">
+      <col style="width: 44px;">
       <col style="width: 110px;">
       <col style="width: 150px;">
       <col>
@@ -299,7 +355,14 @@ table[class$="-table"] tbody td {
           <td class="center">
             {% if can('enter_results') %}
             <a href="{{ url_for('results.enter', order_id=o.id) }}"
-               class="pr-expand" title="Open result entry page">+</a>
+               class="pr-expand" title="Open result entry page" aria-label="Open result entry">
+              <svg class="pr-expand-icon" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </a>
             {% endif %}
           </td>
           <td class="lab">{{ o.order_code }}</td>

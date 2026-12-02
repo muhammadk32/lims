@@ -35,18 +35,44 @@ def _get_order_or_404(order_id):
 @login_required
 @permission_required('view_billing')
 def index():
-    search = request.args.get('q', '').strip()
-    filter_by = request.args.get('filter', 'all').strip()
-
     from datetime import date as _date
     today = _date.today()
     first_of_month = today.replace(day=1)
 
-    return render_template(
-        'billing/list.html',
-        default_from=first_of_month.strftime('%Y-%m-%d'),
-        default_to=today.strftime('%Y-%m-%d'),
-    )
+    default_from = first_of_month.strftime('%Y-%m-%d')
+    default_to = today.strftime('%Y-%m-%d')
+
+    ctx = {
+        'default_from': default_from,
+        'default_to': default_to,
+        'show_report': False,
+    }
+
+    # Inline report: submitted via the on-page date filter
+    date_from_str = request.args.get('date_from', '').strip()
+    date_to_str = request.args.get('date_to', '').strip()
+    if date_from_str or date_to_str:
+        from datetime import datetime as _dt
+        try:
+            date_from = _dt.strptime(date_from_str, '%Y-%m-%d').date() if date_from_str else first_of_month
+        except (ValueError, TypeError):
+            date_from = first_of_month
+        try:
+            date_to = _dt.strptime(date_to_str, '%Y-%m-%d').date() if date_to_str else today
+        except (ValueError, TypeError):
+            date_to = today
+
+        orders, stats = q.list_billing_orders_for_range(date_from, date_to)
+        ctx.update({
+            'show_report': True,
+            'orders': orders,
+            'stats': stats,
+            'date_from': date_from.strftime('%d-%b-%Y'),
+            'date_to': date_to.strftime('%d-%b-%Y'),
+            'generated_at': datetime.now(),
+        })
+
+    return render_template('billing/list.html', **ctx)
 
 
 # ---------- Cash Summary Report ----------

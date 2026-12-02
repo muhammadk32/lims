@@ -276,6 +276,10 @@ def create_order(patient, tests, form, user):
             it.applied_discount_amount = disc
             it.discount_source = 'rate_category'
 
+    # Persist the effective post-cap discount amount so the order row
+    # reflects the real discount even in percent mode.
+    order.discount_amount = order.discount_value
+
     order.recompute_total()
 
     # Guard: flag when 100 percent discount wipes the entire total
@@ -652,6 +656,10 @@ def update_order(order, form, keep_item_ids, new_test_ids, user):
             it.applied_discount_amount = disc
             it.discount_source = 'rate_category'
 
+    # Persist the effective post-cap discount amount so the order row
+    # reflects the real discount even in percent mode.
+    order.discount_amount = order.discount_value
+
     order.recompute_total()
 
     # ---- 4. Referral ----
@@ -910,6 +918,10 @@ def update_order_full(order, form, test_ids, user):
             it.applied_discount_pct = _rate_pct
             it.applied_discount_amount = disc
             it.discount_source = 'rate_category'
+
+    # Persist the effective post-cap discount amount so the order row
+    # reflects the real discount even in percent mode.
+    order.discount_amount = order.discount_value
 
     order.recompute_total()
 

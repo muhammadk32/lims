@@ -8,6 +8,70 @@
 
 {% block content %}
 <style>
+/* ===== Tests & Panels search — embedded icon, clean padding ===== */
+.test-search-group { position: relative; }
+.test-search-group .input-group-text {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  padding: 0;
+  z-index: 2;
+}
+.test-search-group #testSearch {
+  padding-left: 38px !important;
+  padding-right: 42px !important;
+}
+
+/* ===== Billing section — clean flex input-groups ===== */
+#billingForm {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+#billingForm > [class*="col-"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: none !important;
+  margin: 0 !important;
+}
+.billing-flex-group {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  width: 100%;
+  flex-wrap: nowrap !important;
+}
+.billing-flex-group .form-control {
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  width: auto !important;
+}
+.billing-flex-group .input-group-text {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 38px !important;
+  min-width: 36px !important;
+  padding: 0 10px !important;
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  flex-shrink: 0 !important;
+}
+.billing-flex-group .btn {
+  height: 38px !important;
+  padding: 0 14px !important;
+  flex-shrink: 0 !important;
+}
+
 /* ===== round corners global ===== */
 /* Section cells (patient, tests, billing, etc.) */
 .rec-cell { border-radius:12px !important; overflow:hidden; border:2px solid #212529 !important; }
@@ -503,7 +567,7 @@ table[class$="-table"] tbody td {
 
           {% if tests_section and tests_section.is_visible %}
 
-          <div class="input-group input-group-sm mb-2">
+          <div class="input-group input-group-sm mb-2 test-search-group">
             <span class="input-group-text"><i class="bi bi-search"></i></span>
             <input type="text" class="form-control test-search-input" id="testSearch"
                    placeholder="Type name or code…">
@@ -563,7 +627,7 @@ table[class$="-table"] tbody td {
               <small class="text-info" id="rateListHint" style="display:none; font-size:0.7rem;">
                 <i class="bi bi-info-circle"></i> Managed by lab rate list
               </small>
-              <div class="input-group input-group-sm">
+              <div class="input-group input-group-sm billing-flex-group">
                 <input type="number" name="discount_percent" id="discountPercentInput"
                        class="form-control" step="0.01" min="0" max="100"
                        value="0" placeholder="0" data-rate-managed="1">
@@ -576,7 +640,7 @@ table[class$="-table"] tbody td {
             {% if 'discount_amount' in config.visible_fields %}
             <div class="col-md-3 rec-field">
               <label for="discountAmountInput">Discount Rs</label>
-              <div class="input-group input-group-sm">
+              <div class="input-group input-group-sm billing-flex-group">
                 <span class="input-group-text">{{ config.currency_symbol }}</span>
                 <input type="number" name="discount_amount" id="discountAmountInput"
                        class="form-control" step="0.01" min="0"
@@ -589,7 +653,7 @@ table[class$="-table"] tbody td {
             {% if 'payment_amount' in config.visible_fields %}
             <div class="col-md-3 rec-field">
               <label for="paymentAmount">Amount Received</label>
-              <div class="input-group input-group-sm">
+              <div class="input-group input-group-sm billing-flex-group">
                 <span class="input-group-text">{{ config.currency_symbol }}</span>
                 <input type="number" name="payment_amount" id="paymentAmount"
                        class="form-control" step="1" min="0" value="0">
