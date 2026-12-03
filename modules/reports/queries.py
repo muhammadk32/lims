@@ -155,3 +155,106 @@ def outsourced_report(date_from, date_to, lab_id=None, status=None):
             'order_status': o.status,
         })
     return rows
+
+
+# ============================================================
+# Pending Sheet — daily "what's left to process" report
+# ============================================================
+def pending_sheet(date_from=None, date_to=None, q=''):
+    """Return orders with unprocessed tests for the Pending Sheet.
+
+    An order appears when it was created inside the date range
+    (both optional), is not cancelled, and at least one top-level
+    item still needs lab work:
+
+      - no result entered yet (standalone or partially-done panel), OR
+      - sent back for correction by the pathologist.
+
+    Held tests (delayed / problem / repeat / refused / received-not-
+    started) ARE included — they are still unprocessed — and carry
+    their stage label so the sheet shows the full backlog.
+    Verified items never appear.
+
+    Returns (rows, totals) where each row is::
+
+        {'order': Order, 'patient_name': str,
+         'pending_items': [OrderItem, ...],
+         'verify_pending': int}
+
+    totals = {'tests': int, 'orders': int, 'verify': int}
+    """
+    from modules.orders.models import Order, OrderStatus
+    from modules.orders.services import ITEM_ACTIONS
+    from modules.patients.models import Patient
+    from sqlalchemy import or_
+
+    statuses = [OrderStatus.IN_PROCESS, OrderStatus.CORRECTION,
+                OrderStatus.COMPLETED, OrderStatus.COLLECTED]
+
+    query = Order.query.filter(Order.status.in_(statuses))
+
+    if date_from:
+        query = query.filter(db.func.date(Order.created_at) >= date_from)
+    if date_to:
+        query = query.filter(db.func.date(Order.created_at) <= date_to)
+
+    if q:
+        like = f'%{q}%'
+        query = (query
+                 .outerjoin(Patient, Order.patient_id == Patient.id)
+                 .filter(or_(
+                     Order.order_code.ilike(like),
+                     Patient.full_name.ilike(like),
+                     Patient.patient_code.ilike(like),
+                 )))
+
+    orders = query.order_by(Order.created_at.asc(), Order.id.asc()).all()
+
+    rows = []
+    totals = {'tests': 0, 'orders': 0, 'verify': 0}
+
+    for order in orders:
+        pending_items = []
+        verify_pending = 0
+
+        for top in order.top_level_items:
+            if top.is_verified:
+                continue
+            if top.is_verifiable and not top.is_verified:
+                verify_pending += 1
+
+            if top.needs_correction:
+                pending_items.append(top)
+                continue
+
+            if top.has_children:
+                data_children = [
+                    c for c in top.children
+                    if c.test is not None
+                    and not (c.test.name or '').lstrip().startswith('**')
+                ]
+                if data_children:
+                    if any(
+                        (not (c.result_value or '').strip())
+                        or c.needs_correction
+                        for c in data_children
+                    ):
+                        pending_items.append(top)
+                elif not top.has_result:
+                    pending_items.append(top)
+            else:
+                if not top.has_result:
+                    pending_items.append(top)
+
+        totals['verify'] += verify_pending
+        if pending_items:
+            totals['tests'] += len(pending_items)
+            totals['orders'] += 1
+            rows.append({
+                'order': order,
+                'patient_name': order.patient_display_name or '-',
+                'pending_items': pending_items,
+                'verify_pending': verify_pending,
+            })
+
+    return rows, totals

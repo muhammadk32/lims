@@ -352,6 +352,43 @@ def outsourced():
     )
 
 
+@reports_bp.route('/pending-sheet')
+@login_required
+@permission_required('view_reports')
+def pending_sheet():
+    """Lab Pending Sheet — daily list of tests still not processed.
+
+    ?date_from / ?date_to   YYYY-MM-DD (order creation date; blank = all)
+    ?q=                     search lab # / patient name
+    """
+    from . import queries as q
+    from datetime import datetime as _dt, date as _d
+
+    q_str      = request.args.get('q', '').strip()
+    today      = _d.today()
+    date_from_s = request.args.get('date_from', '').strip() or today.strftime('%Y-%m-%d')
+    date_to_s   = request.args.get('date_to', '').strip() or today.strftime('%Y-%m-%d')
+
+    try:    date_from = _dt.strptime(date_from_s, '%Y-%m-%d').date()
+    except (ValueError, TypeError): date_from = None
+    try:    date_to   = _dt.strptime(date_to_s,   '%Y-%m-%d').date()
+    except (ValueError, TypeError): date_to   = None
+
+    rows, totals = q.pending_sheet(date_from, date_to, q_str)
+
+    from modules.orders.services import ITEM_ACTIONS
+
+    return render_template(
+        'reports/pending_sheet.html',
+        rows=rows,
+        totals=totals,
+        item_actions=ITEM_ACTIONS,
+        q=q_str,
+        date_from=date_from_s,
+        date_to=date_to_s,
+    )
+
+
 @reports_bp.route('/print-batch')
 @login_required
 def print_batch():

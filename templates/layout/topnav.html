@@ -344,7 +344,8 @@
       {% if can('view_reports') %}
       <div class="ribbon-group">
         <div class="ribbon-group-btns">
-          <a href="{{ url_for('reports.index') }}" class="ribbon-btn {% if ep.startswith('reports.') and ep != 'reports.outsourced' %}active{% endif %}"><i class="bi bi-file-earmark-medical"></i>Test Reports</a>
+          <a href="{{ url_for('reports.index') }}" class="ribbon-btn {% if ep.startswith('reports.') and ep not in ('reports.outsourced', 'reports.pending_sheet') %}active{% endif %}"><i class="bi bi-file-earmark-medical"></i>Test Reports</a>
+          <a href="{{ url_for('reports.pending_sheet') }}" class="ribbon-btn {% if ep == 'reports.pending_sheet' %}active{% endif %}"><i class="bi bi-clipboard2-x"></i>Pending Sheet</a>
         </div>
         <div class="ribbon-group-label">Reports</div>
       </div>
