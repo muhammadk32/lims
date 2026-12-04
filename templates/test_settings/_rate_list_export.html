@@ -1,5 +1,7 @@
 {# ============ RATE LIST EXPORT / PRINT PREVIEW ============ #}
 <style>
+@page { size: A4 portrait; margin: 6mm; }
+
 .rle-wrap { max-width:1200px; margin:0 auto; padding:12px; }
 
 .rle-head {
@@ -119,9 +121,59 @@
 }
 
 @media print {
+  body { margin:0 !important; }
   .rle-filters, .rle-head, .rle-print-hint, .rle-back { display:none !important; }
-  .rle-wrap { padding:0; }
-  .rle-report { padding:0; border:none; box-shadow:none; }
+  .rle-wrap { padding:0; max-width:none; }
+  .rle-report {
+    padding:0; border:none; box-shadow:none; border-radius:0;
+    overflow:visible;
+  }
+
+  /* compact single-line-ish header (~30px total) */
+  .rle-brand {
+    padding-bottom:2px !important; margin-bottom:2px !important;
+    gap:8px;
+    font-family:'Calibri', 'Carlito', Arial, sans-serif;
+  }
+  .rle-brand img { height:26px; }
+  .rle-brand > div { display:flex; align-items:baseline; gap:6px; }
+  .rle-brand .name { font-size:11pt; line-height:1.1; }
+  .rle-brand .sub { font-size:8pt; margin-top:0; line-height:1.1; }
+  .rle-brand .rle-phone { display:block; }
+  .rle-report-title {
+    font-size:8.5pt; padding:2px 10px; margin:0 0 4px;
+    border-radius:4px;
+  }
+
+  /* dense fixed-layout table: all columns fit page width, no clipping */
+  .rle-table {
+    table-layout:fixed; width:100%;
+    font-family:'Calibri', 'Carlito', Arial, sans-serif;
+    font-size:6.8pt; line-height:1.05;
+    border-spacing:0;
+    border:1px solid #444 !important;
+  }
+  .rle-table thead { display:table-header-group; }
+  .rle-table thead th {
+    padding:2px 3px; font-size:7pt; line-height:1.1;
+    border-right:0.5pt solid #999 !important;
+    border-bottom:0.5pt solid #999 !important;
+  }
+  .rle-table thead th:last-child { border-right:none !important; }
+  .rle-table tbody td {
+    padding:1px 3px; font-size:6.8pt; line-height:1.05;
+    vertical-align:top; overflow-wrap:break-word;
+    border-right:0.5pt solid #bbb !important;
+    border-bottom:0.5pt solid #bbb !important;
+  }
+  .rle-table tbody td:last-child { border-right:none !important; }
+  .rle-table tbody tr:last-child td { border-bottom:none !important; }
+  .rle-table tbody tr { break-inside:avoid; page-break-inside:avoid; }
+  .rle-dept-row td {
+    padding:2px 3px; font-size:7pt;
+    border-top:0.75pt solid #1a3d7c !important;
+  }
+
   .rle-table thead th { background:#1a3d7c !important; -webkit-print-color-adjust: exact; color:#fff !important; }
   .rle-dept-row td { background:#e0e8f5 !important; -webkit-print-color-adjust: exact; }
   .rle-table tbody tr:nth-child(even) td { background:#f5f7fa !important; -webkit-print-color-adjust: exact; }
@@ -185,12 +237,12 @@
 
     {% if variant != 'cover_page' %}
     <div class="rle-brand">
-      {% if settings and settings.logo_filename %}
-        <img src="{{ url_for('static', filename='uploads/branding/' ~ settings.logo_filename) }}" alt="logo">
+      {% if branding and branding.logo_filename %}
+        <img src="{{ url_for('static', filename='uploads/branding/' ~ branding.logo_filename) }}" alt="logo">
       {% endif %}
       <div>
-        <div class="name">{{ settings.lab_name if settings else 'CURE CLINICAL LAB' }}</div>
-        <div class="sub">{{ settings.address if settings and settings.address else 'Rahim Yar Khan' }}</div>
+        <div class="name">{{ branding.lab_name if branding and branding.lab_name else 'CURE CLINICAL LAB' }}</div>
+        <div class="sub">{{ branding.address if branding and branding.address else 'Sheikh Zayed Hospital Road, Near HBL Bank, Rahim Yar Khan' }}<span class="rle-phone"> &nbsp;|&nbsp; Ph: {{ branding.phone if branding and branding.phone else '03007899983' }}</span></div>
       </div>
     </div>
     <div class="rle-report-title">{{ rate_category.name }} {% if variant == 'with_discount' %}(With Discount){% elif variant == 'without_discount' %}(Without Discount){% elif variant == 'actual_rate' %}(Actual Rate){% elif variant == 'department_wise' %}(Department Wise){% elif variant == 'category_wise' %}(Category Wise){% endif %}</div>
@@ -198,8 +250,8 @@
 
     {% if variant == 'cover_page' %}
       <div style="text-align:center; padding:80px 20px;">
-        <div style="font-size:1.6rem; font-weight:800; color:#b81414;">{{ settings.lab_name if settings else 'CURE CLINICAL LAB' }}</div>
-        <div style="font-size:0.95rem; color:#555; margin:8px 0 40px;">{{ settings.address if settings and settings.address else 'Rahim Yar Khan' }}</div>
+        <div style="font-size:1.6rem; font-weight:800; color:#b81414;">{{ branding.lab_name if branding and branding.lab_name else 'CURE CLINICAL LAB' }}</div>
+        <div style="font-size:0.95rem; color:#555; margin:8px 0 40px;">{{ branding.address if branding and branding.address else 'Sheikh Zayed Hospital Road, Near HBL Bank, Rahim Yar Khan' }} &nbsp;|&nbsp; Ph: {{ branding.phone if branding and branding.phone else '03007899983' }}</div>
         <div style="font-size:2rem; font-weight:800; letter-spacing:0.05em;">RATE LIST</div>
         <div style="font-size:1.15rem; margin-top:10px;">{{ rate_category.name }}</div>
         <div style="font-size:0.9rem; color:#555; margin-top:30px;">Generated: {{ now.strftime('%d %b %Y') if now else '' }}</div>
@@ -209,24 +261,24 @@
       <table class="rle-table">
         <thead>
           <tr>
-            <th style="width:40px;">#</th>
-            <th>Code</th>
-            <th>Test Name</th>
+            <th style="width:4%;">#</th>
+            <th style="width:9%;">Code</th>
+            <th style="width:{{ 53 - (21 if variant == 'with_discount' else 7) }}%;">Test Name</th>
             {% if variant in ('with_discount','without_discount','department_wise','category_wise','actual_rate') %}
               {% if variant == 'with_discount' %}
-                <th class="num">Rate</th>
-                <th class="num">Disc.Rate</th>
-                <th class="num">Disc.%</th>
+                <th class="num" style="width:7%;">Rate</th>
+                <th class="num" style="width:7%;">Disc.Rate</th>
+                <th class="num" style="width:7%;">Disc.%</th>
               {% elif variant in ('department_wise','category_wise') %}
-                <th class="num">Disc.Rate</th>
+                <th class="num" style="width:7%;">Disc.Rate</th>
               {% elif variant == 'actual_rate' %}
-                <th class="num">Rate</th>
+                <th class="num" style="width:7%;">Rate</th>
               {% elif variant == 'without_discount' %}
-                <th class="num">Disc.Rate</th>
+                <th class="num" style="width:7%;">Disc.Rate</th>
               {% endif %}
             {% endif %}
-            <th>Sample</th>
-            <th>Reporting Time</th>
+            <th style="width:14%;">Sample</th>
+            <th style="width:20%;">Reporting Time</th>
           </tr>
         </thead>
         <tbody>
