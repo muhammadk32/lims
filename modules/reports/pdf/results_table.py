@@ -9,7 +9,7 @@ from modules.tests.ranges import (
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, Table, TableStyle, HRFlowable, Spacer, PageBreak
+from reportlab.platypus import Paragraph, Table, TableStyle, HRFlowable, Spacer, KeepTogether
 
 from .branding import _get_lab, _hex
 from .culture_table import _culture_block as _culture_flowables
@@ -1027,6 +1027,16 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
     # only result rows that follow a section-header block or a previous test's last row.
     if _sep_rows:
         blocks = []
+        _group = []
+
+        def _flush_group():
+            # KeepTogether = break-inside avoid: a whole department block
+            # moves to the next page as a unit instead of splitting, but
+            # still flows onto the current page when it fits.
+            if _group:
+                blocks.append(KeepTogether(list(_group)))
+                _group.clear()
+
         start_idx = 0
         for sep_idx in _sep_rows:
             # Build a table up to the separator row
@@ -1106,13 +1116,13 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         _lr = _r - start_idx
                         zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor(_bgc)))
                 t.setStyle(TableStyle(zebra_cmds))
-                # A chunk opening with a department heading always starts
-                # on a fresh page — the canvas-drawn continuation header
-                # (letterhead + patient box) appears above it automatically.
-                if start_idx in _section_header_rows and blocks:
-                    blocks.append(PageBreak())
-                blocks.append(t)
-                blocks.append(Spacer(1, 25))
+                # A chunk opening with a department heading closes the
+                # previous department group — departments now flow onto
+                # the same page instead of forcing a page break.
+                if start_idx in _section_header_rows:
+                    _flush_group()
+                _group.append(t)
+                _group.append(Spacer(1, 25))
             start_idx = sep_idx + 1
 
         # Last block
@@ -1192,9 +1202,10 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _lr = _r - start_idx
                     zebra_cmds.append(('BACKGROUND', (0, _lr), (-1, _lr), colors.HexColor(_bgc)))
             t.setStyle(TableStyle(zebra_cmds))
-            if start_idx in _section_header_rows and blocks:
-                blocks.append(PageBreak())
-            blocks.append(t)
+            if start_idx in _section_header_rows:
+                _flush_group()
+            _group.append(t)
+            _flush_group()
 
         return ((_hdr_pre + blocks) if _hdr_pre else blocks), notes_flowables, len(abnormal_rows), len(critical_rows)
 
