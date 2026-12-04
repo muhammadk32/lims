@@ -23,7 +23,7 @@
           {% endif %}
         </h4>
 
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
 
           <div class="row g-3">
 
@@ -120,6 +120,20 @@
             <div class="col-12">
               <label class="form-label">Notes</label>
               <textarea name="notes" class="form-control" rows="2" placeholder="Medical history, allergies, etc.">{{ form.notes if form else (patient.notes if patient else '') }}</textarea>
+            </div>
+
+            <!-- Patient photo / prescription scan -->
+            <div class="col-12">
+              <label class="form-label">Patient Photo / Document</label>
+              {% if patient and patient.photo_path %}
+              <div class="d-flex align-items-center gap-3 mb-2">
+                <img src="{{ url_for('patients.patient_photo', patient_id=patient.id) }}"
+                     style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;" alt="Current photo">
+                <span class="text-muted small">Current photo — choose a new file below to replace it.</span>
+              </div>
+              {% endif %}
+              <input type="file" name="patient_picture" class="form-control" accept="image/jpeg,image/png">
+              <div class="form-text">JPG or PNG only, max 8 MB. Photo is stored securely and visible to staff inside the app.</div>
             </div>
 
           </div>

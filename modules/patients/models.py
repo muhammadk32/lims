@@ -31,6 +31,9 @@ class Patient(BaseModel):
     notes = db.Column(db.Text, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
+    # Patient photo/prescription scan — path relative to instance/uploads/
+    photo_path = db.Column(db.String(255), nullable=True)
+
     # ---------- Helpers ----------
     def compute_age(self):
         """If DOB is set, compute age automatically."""

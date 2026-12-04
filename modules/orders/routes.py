@@ -209,6 +209,17 @@ def _handle_new_order_post():
             flash(str(e), 'danger')
             return redirect(url_for('orders.new_order'))
 
+    # ---------- 1b. Patient photo (optional) ----------
+    photo = request.files.get('patient_picture')
+    if photo and photo.filename:
+        from modules.patients.services import save_patient_photo
+        from extensions import db
+        try:
+            if save_patient_photo(patient, photo):
+                db.session.commit()
+        except ValueError as e:
+            flash(str(e), 'warning')
+
     # ---------- 2. Tests ----------
     test_ids = form.getlist('test_ids', type=int)
     if not test_ids:

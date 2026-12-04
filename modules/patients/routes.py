@@ -10,7 +10,7 @@ import csv
 
 from flask import (
     render_template, request, redirect, url_for, flash, abort,
-    Response, send_file,
+    Response, send_file, current_app,
 )
 from flask_login import login_required, current_user
 from sqlalchemy import or_, func
@@ -159,6 +159,23 @@ def view_patient(patient_id):
 
 
 # ============================================================
+# PATIENT PHOTO (authenticated file serving)
+# ============================================================
+@patients_bp.route('/<int:patient_id>/photo')
+@login_required
+def patient_photo(patient_id):
+    """Serve the patient's uploaded photo — login required, not web-public."""
+    import os
+    patient = _get_or_404(patient_id)
+    if not patient.photo_path:
+        abort(404)
+    full = os.path.join(current_app.instance_path, 'uploads', patient.photo_path)
+    if not os.path.exists(full):
+        abort(404)
+    return send_file(full, mimetype='image/jpeg')
+
+
+# ============================================================
 # EDIT PATIENT (from directory row)
 # ============================================================
 @patients_bp.route('/<int:patient_id>/edit', methods=['GET', 'POST'])
@@ -182,6 +199,14 @@ def edit_patient(patient_id):
         patient.address = request.form.get('address', '').strip() or None
         patient.blood_group = request.form.get('blood_group') or None
         patient.notes = request.form.get('notes', '').strip() or None
+
+        photo = request.files.get('patient_picture')
+        if photo and photo.filename:
+            from .services import save_patient_photo
+            try:
+                save_patient_photo(patient, photo)
+            except ValueError as e:
+                flash(str(e), 'warning')
 
         db.session.commit()
 

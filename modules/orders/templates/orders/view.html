@@ -365,6 +365,12 @@ table[class$="-table"] tbody td {
         Lab # <code>{{ order.order_code }}</code>
       </h3>
       <div class="sub">
+        {% if order.patient.photo_path %}
+        <a href="{{ url_for('patients.patient_photo', patient_id=order.patient.id) }}" target="_blank" class="me-1">
+          <img src="{{ url_for('patients.patient_photo', patient_id=order.patient.id) }}"
+               style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle;" alt="">
+        </a>
+        {% endif %}
         {{ order.patient_display_name }} · {{ order.patient.patient_code }}
         · Registered {{ order.created_at | localtime('%d/%m/%Y %I:%M %p') }}
       </div>

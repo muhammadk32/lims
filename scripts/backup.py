@@ -40,6 +40,16 @@ def backup_sqlite(db_path, name_suffix=''):
     shutil.copy2(db_path, out)
     size_kb = os.path.getsize(out) / 1024
     print(f'✅ SQLite backup: {out} ({size_kb:.1f} KB)')
+
+    # Also archive patient photos / uploaded files so restores keep them
+    uploads_dir = os.path.join(os.getcwd(), 'instance', 'uploads')
+    if os.path.isdir(uploads_dir) and os.listdir(uploads_dir):
+        ts = _timestamp()
+        zip_base = os.path.join(BACKUP_DIR, f'labms_{ts}_uploads')
+        shutil.make_archive(zip_base, 'zip', uploads_dir)
+        up_kb = os.path.getsize(zip_base + '.zip') / 1024
+        print(f'✅ Uploads backup: {zip_base}.zip ({up_kb:.1f} KB)')
+
     return out
 
 
