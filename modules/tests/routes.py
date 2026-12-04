@@ -3,6 +3,7 @@
 )
 from flask_login import login_required, current_user
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 from extensions import db
 from . import tests_bp
 from .models import (Test, TestCategory, TestReferenceRange, TestParameter,
@@ -97,7 +98,7 @@ def index():
         type_choice = request.args.get('type', 'tests').strip()
         specimen_id = request.args.get('specimen', type=int)
 
-        query = Test.query
+        query = Test.query.options(joinedload(Test.category_ref))
         # Type filter: default hides **-prefixed parameter rows
         if type_choice == 'tests':
             query = query.filter(~Test.name.like('**%'))

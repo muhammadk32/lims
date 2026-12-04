@@ -352,6 +352,7 @@
         <th>Name</th>
         <th style="width: 80px;">Unit</th>
         <th class="num" style="width: 100px;">Rate</th>
+        <th>Department Name</th>
         <th>Report Name</th>
         <th style="width: 100px;">Created By</th>
         <th style="width: 120px;">Created Date</th>
@@ -371,6 +372,7 @@
         <td class="name">{{ t.name }}</td>
         <td>{% if t.unit %}{{ t.unit }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="num price">{{ t.price | money }}</td>
+        <td>{% if t.category_ref %}{{ t.category_ref.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>{{ t.report_name if t.report_name else '—' }}</td>
         <td>{{ t.created_by if t.created_by else 'admin' }}</td>
         <td>{{ t.created_at.strftime('%m/%d/%Y %I:%M %p') if t.created_at else '—' }}</td>

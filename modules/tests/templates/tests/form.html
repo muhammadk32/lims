@@ -39,7 +39,7 @@
             </select>
           </div>
 {% set cur_cat = form.category_id if form else (test.category_id if test else None) %}
-          <div class="tf-field"><label>Category</label>
+          <div class="tf-field"><label>Department Name</label>
             <select name="category_id">
               <option value="">— Select —</option>
               {% for c in categories %}

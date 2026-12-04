@@ -64,6 +64,7 @@
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700;">Name</th>
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700;">Unit</th>
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700; width: 100px;">Rate</th>
+        <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700;">Department Name</th>
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700;">Report Name</th>
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700; width: 60px;">Status</th>
         <th style="padding: 6px 8px; border: 1px solid #212529; color: #fff; text-align: center; font-weight: 700; width: 170px;">Please Select</th>
@@ -77,6 +78,7 @@
         <td class="name" style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: left; background-color: {{ bg }} !important;">{{ t.name }}</td>
         <td style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: center; background-color: {{ bg }} !important;">{% if t.unit %}{{ t.unit }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="num price" style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: right; background-color: {{ bg }} !important;">{{ t.price | money }}</td>
+        <td style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: center; background-color: {{ bg }} !important;">{% if t.category_ref %}{{ t.category_ref.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: center; background-color: {{ bg }} !important;">{{ t.report_name if t.report_name else '—' }}</td>
         <td class="center" style="padding: 4px 8px; border: 1px solid #dee2e6; text-align: center; background-color: {{ bg }} !important;">
           {% if t.is_active %}
