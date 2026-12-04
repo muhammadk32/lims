@@ -59,3 +59,6 @@ New Text Document.txt
 my working style.txt
 _referral_sample.pdf
 _fresh_label.pdf
+
+# Excel lock/temp files
+~$*
