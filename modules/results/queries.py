@@ -4,6 +4,7 @@ No HTTP, no flash, no commits.
 """
 from sqlalchemy import or_
 
+from extensions import db
 from modules.orders.models import Order, OrderItem, OrderStatus
 
 
@@ -75,7 +76,7 @@ def order_leaf_counts(order):
 # ============================================================
 # Pending orders list
 # ============================================================
-def list_pending_orders(q='', order_filter=''):
+def list_pending_orders(q='', order_filter='', date_from=None, date_to=None):
     """Return the list of orders that still have pending work.
 
     An order appears when:
@@ -83,12 +84,21 @@ def list_pending_orders(q='', order_filter=''):
       (b) its status is 'correction'.
     Approved orders are hidden. Cancelled orders are excluded.
 
+    date_from / date_to (date objects or None) filter on the order's
+    Registered date (Order.created_at), inclusive of the full end date.
+    None = no date restriction.
+
     Each returned order gets a `pending_items` attribute attached.
     """
     from modules.patients.models import Patient
 
     query = Order.query.filter(Order.status.in_(
         [OrderStatus.IN_PROCESS, OrderStatus.CORRECTION, OrderStatus.COMPLETED]))
+
+    if date_from:
+        query = query.filter(db.func.date(Order.created_at) >= date_from)
+    if date_to:
+        query = query.filter(db.func.date(Order.created_at) <= date_to)
 
     if q:
         like = f'%{q}%'

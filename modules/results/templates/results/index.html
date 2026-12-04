@@ -56,7 +56,7 @@
 /* Filter box */
 .pr-filter {
   display: grid;
-  grid-template-columns: 2fr 1.2fr auto;
+  grid-template-columns: 1.8fr 1fr 1fr 1.2fr auto;
   gap: 12px;
   align-items: end;
   background: #fff;
@@ -300,6 +300,16 @@ table[class$="-table"] tbody td {
              placeholder="Lab # / patient name / test name">
     </div>
     <div class="pr-field">
+      <label>From Date</label>
+      <input type="date" name="date_from" value="{{ date_from or '' }}"
+             title="From date">
+    </div>
+    <div class="pr-field">
+      <label>To Date</label>
+      <input type="date" name="date_to" value="{{ date_to or '' }}"
+             title="To date">
+    </div>
+    <div class="pr-field">
       <label>Status</label>
       <select name="order">
         <option value=""           {% if not order_filter %}selected{% endif %}>All pending</option>
@@ -311,7 +321,7 @@ table[class$="-table"] tbody td {
       <button type="submit" class="pr-btn pr-btn-primary">
         <i class="bi bi-funnel"></i> Filter
       </button>
-      {% if q or order_filter %}
+      {% if q or order_filter or date_from or date_to %}
       <a href="{{ url_for('results.index') }}" class="pr-btn pr-btn-clear">
         <i class="bi bi-x-lg"></i>
       </a>

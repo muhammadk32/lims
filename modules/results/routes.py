@@ -38,13 +38,32 @@ def index():
     """
     search = request.args.get('q', '').strip()
     order_filter = request.args.get('order', '').strip()
-    pending_orders = q.list_pending_orders(search, order_filter)
+    date_from_raw = request.args.get('date_from', '').strip()
+    date_to_raw = request.args.get('date_to', '').strip()
+
+    from datetime import datetime as _dt, date as _date
+    def _parse(d):
+        try:
+            return _dt.strptime(d, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return None
+
+    # Defaults: From = 1st of current month, To = today
+    today = _date.today()
+    month_start = today.replace(day=1)
+    date_from = _parse(date_from_raw) or month_start
+    date_to = _parse(date_to_raw) or today
+
+    pending_orders = q.list_pending_orders(
+        search, order_filter, date_from=date_from, date_to=date_to)
 
     return render_template(
         'results/index.html',
         pending_orders=pending_orders,
         q=search,
         order_filter=order_filter,
+        date_from=date_from.strftime('%Y-%m-%d'),
+        date_to=date_to.strftime('%Y-%m-%d'),
     )
 
 

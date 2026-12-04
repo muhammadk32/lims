@@ -221,11 +221,10 @@ def receiving():
     from modules.orders.services import ITEM_ACTIONS
     from modules.lab import queries as lab_q
     from sqlalchemy import or_, and_
-    from datetime import timedelta as _td
 
     q = request.args.get('q', '').strip()
     today = date.today()
-    default_from = today - _td(days=30)
+    default_from = today.replace(day=1)   # 1st of current month
     date_from = lab_q.parse_date(
         request.args.get('date_from', '').strip(), default_from)
     date_to = lab_q.parse_date(
@@ -337,9 +336,8 @@ def in_process():
     from sqlalchemy import or_, and_
 
     q = request.args.get('q', '').strip()
-    from datetime import timedelta as _td
     today = date.today()
-    default_from = today - _td(days=30)
+    default_from = today.replace(day=1)   # 1st of current month
     date_from = lab_q.parse_date(
         request.args.get('date_from', '').strip(), default_from)
     date_to = lab_q.parse_date(
