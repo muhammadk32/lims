@@ -331,9 +331,15 @@ def enter_item(item_id):
 
     calc_defs = svc.get_calc_defs(item)
 
+    param_count = sum(
+        1 for c in (item.children or [])
+        if not getattr(c.test, 'is_heading', False)
+    )
+
     return render_template(
         'results/enter_item.html',
         sorted_children=sorted_children,
+        param_count=param_count,
         item=item,
         order=item.order,
         r=r,

@@ -342,6 +342,29 @@ table[class$="-table"] tbody td {
   text-align: center;
   white-space: nowrap;
 }
+.ei-table tr.ei-heading td {
+  background: #dbeafe !important;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-align: left !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 8px 14px !important;
+  color: #0f172a;
+  border-top: 2px solid #1a1a1a;
+}
+.ei-heading-band {
+  background: #dbeafe;
+  border: 2px solid #1a1a1a;
+  border-radius: 8px;
+  padding: 12px 16px 12px 20px;
+  font-weight: 700;
+  font-size: 1rem;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #0f172a;
+}
 .ei-table .ei-repeat {
   width: 58px;
   text-align: center;
@@ -398,6 +421,10 @@ table[class$="-table"] tbody td {
   text-transform: uppercase; letter-spacing: 0.05em;
   color: var(--bs-secondary-color); margin-bottom: 3px;
 }
+
+/* ===== Full-width fixed result grid ===== */
+.ei-table { table-layout: fixed !important; }
+#col-resize-reset { bottom: 68px !important; }
 </style>
 {% endblock %}
 
@@ -456,27 +483,29 @@ table[class$="-table"] tbody td {
 
     {% elif item.has_children %}
     {# ---- PANEL: show each child as its own input row ---- #}
-    <div class="ei-card panel-children-grid" style="margin-bottom:10px;max-width:820px;">
+    <div class="ei-card panel-children-grid" style="margin-bottom:10px;">
       <div class="ei-card-hd">
         <i class="bi bi-collection"></i> {{ item.test.name }}
-        <span style="font-weight:400;opacity:0.8;">{{ item.children|length }} params</span>
+        <span style="font-weight:400;opacity:0.8;">{{ param_count }} params</span>
       </div>
       <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:17%;">Test Name</th>
-            <th style="width:11%;">Result</th>
-            <th style="width:13%;">Remarks</th>
-            <th style="width:8%;" title="Most recent previous result">Old Result</th>
-            <th style="width:8%;" title="Second most recent previous result">Old Result</th>
-            <th style="width:7%;">Unit</th>
-            <th style="width:8%;">Mini Value</th>
-            <th style="width:8%;">Max Value</th>
-            <th style="width:8%;">Test Repeat</th>
+            <th style="width:22%;">Test Name</th>
+            <th style="width:12%;">Result</th>
+            <th style="width:15%;">Remarks</th>
+            <th style="width:10%;" title="Most recent previous result">Old Result</th>
+            <th style="width:8%;">Unit</th>
+            <th style="width:10%;">Mini Value</th>
+            <th style="width:11%;">Max Value</th>
+            <th style="width:12%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
           {% for c in (sorted_children if sorted_children else item.children) %}
+          {% if (c.test.result_format or '')|lower == 'heading' %}
+          <tr class="ei-heading"><td colspan="8">{{ c.test.name }}</td></tr>
+          {% else %}
           {% set meta = rng_meta(c.test, order) %}
           {% set prev = (prev_map|default({})).get(((c.test.name or '')|lower)) or [] %}
           {% set cres = c.result %}
@@ -499,7 +528,6 @@ table[class$="-table"] tbody td {
               </span>
             </td>
             <td class="ei-old"{% if prev|length > 0 %} title="{{ prev[0][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[0][1] if prev|length > 0 }}</td>
-            <td class="ei-old"{% if prev|length > 1 %} title="{{ prev[1][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[1][1] if prev|length > 1 }}</td>
             <td class="unit" style="text-align:center;font-size:0.72rem;">
               {{ meta.unit }}
             </td>
@@ -511,6 +539,7 @@ table[class$="-table"] tbody td {
                      class="ei-input ei-repeat">
             </td>
           </tr>
+          {% endif %}
           {% endfor %}
         </tbody>
         <tfoot>
@@ -522,7 +551,7 @@ table[class$="-table"] tbody td {
               </button>
               <span class="ei-check-msg"></span>
             </td>
-            <td colspan="7">
+            <td colspan="6">
               <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
               <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
                         class="ei-overall-input" rows="1"
@@ -532,8 +561,15 @@ table[class$="-table"] tbody td {
         </tfoot>
       </table>
     </div>
+    {% elif fmt == 'heading' %}
+    <div class="ei-card" style="margin-bottom:10px;">
+      <div class="ei-card-hd">
+        <i class="bi bi-layout-text-window"></i> Section Header
+      </div>
+      <div class="ei-heading-band">{{ item.test.name }}</div>
+    </div>
     {% elif fmt not in ('microscopy', 'microscopy_text', 'text_fields', 'pcr', 'pcr_quant', 'molecular', 'histopath', 'histopathology', 'histo') %}
-    <div class="ei-card" style="margin-bottom:10px;max-width:820px;">
+    <div class="ei-card" style="margin-bottom:10px;">
       <div class="ei-card-hd">
         <i class="bi bi-clipboard2-pulse"></i> Result Entry
       </div>
@@ -543,15 +579,14 @@ table[class$="-table"] tbody td {
       <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:17%;">Test Name</th>
-            <th style="width:11%;">Result</th>
-            <th style="width:13%;">Remarks</th>
-            <th style="width:8%;" title="Most recent previous result">Old Result</th>
-            <th style="width:8%;" title="Second most recent previous result">Old Result</th>
-            <th style="width:7%;">Unit</th>
-            <th style="width:8%;">Mini Value</th>
-            <th style="width:8%;">Max Value</th>
-            <th style="width:8%;">Test Repeat</th>
+            <th style="width:22%;">Test Name</th>
+            <th style="width:12%;">Result</th>
+            <th style="width:15%;">Remarks</th>
+            <th style="width:10%;" title="Most recent previous result">Old Result</th>
+            <th style="width:8%;">Unit</th>
+            <th style="width:10%;">Mini Value</th>
+            <th style="width:11%;">Max Value</th>
+            <th style="width:12%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
@@ -580,7 +615,6 @@ table[class$="-table"] tbody td {
               </span>
             </td>
             <td class="ei-old"{% if prev|length > 0 %} title="{{ prev[0][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[0][1] if prev|length > 0 }}</td>
-            <td class="ei-old"{% if prev|length > 1 %} title="{{ prev[1][0]|localtime('%d-%b-%Y') }}"{% endif %}>{{ prev[1][1] if prev|length > 1 }}</td>
             <td class="unit" style="text-align:center;font-size:0.72rem;">
               {{ meta.unit }}
             </td>
@@ -602,7 +636,7 @@ table[class$="-table"] tbody td {
               </button>
               <span class="ei-check-msg"></span>
             </td>
-            <td colspan="7">
+            <td colspan="6">
               <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
               <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
                         class="ei-overall-input" rows="1"
@@ -764,5 +798,27 @@ table[class$="-table"] tbody td {
     if(next){ next.focus(); next.select&&next.select(); }
   });
 })();
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Drop saved column widths from the old 9-column layout (duplicate "Old
+// Result") so they don't misalign the current 8-column grid. Runs before
+// col-resize.js restores widths.
+document.addEventListener('DOMContentLoaded', function () {
+  var prefix = 'colw:' + location.pathname + ':';
+  document.querySelectorAll('table[class$="-table"], table[class*="-table "]').forEach(function (tbl, idx) {
+    var cls = Array.from(tbl.classList).find(function (c) { return c.endsWith('-table'); }) || 'tbl';
+    var saved = localStorage.getItem(prefix + cls + ':' + idx);
+    if (!saved) return;
+    try {
+      var w = JSON.parse(saved);
+      if (w.length !== tbl.querySelectorAll('thead th').length) {
+        localStorage.removeItem(prefix + cls + ':' + idx);
+      }
+    } catch (e) {}
+  });
+});
 </script>
 {% endblock %}

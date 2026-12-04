@@ -15,6 +15,7 @@ from flask import (
 from flask_login import login_required, current_user
 
 from core.decorators import permission_required
+from core.helpers import utc_to_local_dt, utc_to_local_input
 from . import orders_bp
 from .models import Order, OrderItem, OrderStatus
 from . import queries as q
@@ -180,7 +181,7 @@ def new_order():
         doctors=q.get_doctors(),
         payment_methods=PaymentMethod.CHOICES,
         payment_method_labels=PaymentMethod.LABELS,
-        now=datetime.now(),
+        now=utc_to_local_dt(None),
         prefill_patient=prefill_patient,
         prefill_tests=prefill_tests,
         revisit_order=revisit_order,
@@ -593,9 +594,8 @@ def edit_order(order_id):
         'referred_by': (order.consultant_name or ''),
         'company_id': order.company_id or '',
         'company_name': order.company_name or '',
-        'sample_date': ((order.sample_collected_at or order.created_at)
-                        .strftime('%Y-%m-%dT%H:%M')
-                        if (order.sample_collected_at or order.created_at) else ''),
+        'sample_date': utc_to_local_input(
+            order.sample_collected_at or order.created_at),
         'notes': order.notes or '',
         'discount_type': order.discount_type or 'amount',
         'discount_percent': order.discount_percent or 0,
@@ -616,7 +616,7 @@ def edit_order(order_id):
         doctors=q.get_doctors(),
         payment_methods=PaymentMethod.CHOICES,
         payment_method_labels=PaymentMethod.LABELS,
-        now=(order.sample_collected_at or order.created_at or datetime.now()),
+        now=utc_to_local_dt(order.sample_collected_at or order.created_at),
         prefill_patient=None,
         prefill_tests=[],
         revisit_order=None,

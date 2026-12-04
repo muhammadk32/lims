@@ -20,6 +20,7 @@ RESULT_FORMATS = [
     ('histopath',   'Histopathology / Narrative'),
     ('culture',     'Culture & Sensitivity'),
     ('microscopy',  'Microscopy / Text Fields'),
+    ('heading',     'Heading / Section Header'),
     ('panel',       'Panel (contains multiple tests)'),
 ]
 
@@ -168,6 +169,12 @@ class Test(BaseModel):
     def format_label(self):
         """Human-readable label for the result format."""
         return RESULT_FORMAT_MAP.get(self.result_format, self.result_format)
+
+    @property
+    def is_heading(self):
+        """True for 'Heading / Section Header' tests — layout markers only,
+        never fillable parameters."""
+        return (self.result_format or '').strip().lower() == 'heading'
 
     @property
     def sub_departments(self):

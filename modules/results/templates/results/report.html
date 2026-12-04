@@ -114,6 +114,16 @@ table.rep-table tr.child td.test-name {
   padding-left: 20px;
   font-weight: 700;
 }
+table.rep-table tr.child-heading td {
+  background: #dbeafe;
+  font-weight: 700;
+  font-size: 9.5pt;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding-left: 14px;
+  border-bottom: 1px solid #adb5bd;
+}
 tr.footnote-row td,
 tr.dept-note-row td {
   background: #fff !important;
@@ -491,6 +501,11 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               <td colspan="2">{{ item.test.name }}</td>
             </tr>
             {% for child in item.children %}
+              {% if (child.test.result_format or '')|lower == 'heading' %}
+              <tr class="child-heading">
+                <td colspan="2">{{ child.test.name }}</td>
+              </tr>
+              {% else %}
               <tr class="child">
                 <td class="test-name">{{ child.test.name }}</td>
                 <td class="result-val">
@@ -499,6 +514,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                 </td>
               </tr>
               {{ footnote_row(child.test, 2) }}
+              {% endif %}
             {% endfor %}
             {% if item.result and item.result.notes %}
               <tr class="child">
@@ -513,6 +529,11 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               <td colspan="{{ 5 if nsr.v else 4 }}">{{ item.test.name }}</td>
             </tr>
             {% for child in item.children %}
+              {% if (child.test.result_format or '')|lower == 'heading' %}
+              <tr class="child-heading">
+                <td colspan="{{ 5 if nsr.v else 4 }}">{{ child.test.name }}</td>
+              </tr>
+              {% else %}
               <tr class="child">
                 <td class="test-name">{{ child.test.name }}</td>
                 <td class="range">{{ rng(child.test, order) or '—' }}</td>
@@ -524,6 +545,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                 {% if nsr.v %}<td>{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
               {{ footnote_row(child.test, 5 if nsr.v else 4) }}
+              {% endif %}
             {% endfor %}
             {% if item.result and item.result.notes %}
               <tr class="child">

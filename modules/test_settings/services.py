@@ -27,10 +27,13 @@ def update_test_format(test, new_format):
 
     if new_format == 'panel':
         test.is_panel = True
-        test.unit = None
-        test.normal_range = None
     else:
         test.is_panel = False
+
+    # Headings and panels carry no result — unit / range don't apply.
+    if new_format in ('panel', 'heading'):
+        test.unit = None
+        test.normal_range = None
 
     db.session.commit()
 

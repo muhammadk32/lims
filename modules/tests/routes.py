@@ -1287,9 +1287,12 @@ def bulk_import():
         t.description = (row.get('description') or '').strip() or None
         t.is_panel = (str(row.get('is_panel', '0')).strip() in ('1', 'true', 'yes', 'y'))
         rf = (row.get('result_format') or 'numeric').strip().lower()
-        if rf not in ('numeric','qualitative','semi_quant','titre','pcr','histopath','culture','microscopy','panel'):
+        if rf not in RESULT_FORMAT_KEYS:
             rf = 'numeric'
         t.result_format = rf
+        if rf == 'heading':
+            t.unit = None
+            t.normal_range = None
         t.is_active = True
 
         if is_new:

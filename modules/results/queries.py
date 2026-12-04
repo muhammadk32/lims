@@ -38,11 +38,13 @@ def pending_items_for_order(order):
             continue
 
         if top.has_children:
-            # Panel: pending if any child is missing a result OR
-            # any child was sent back for correction.
+            # Panel: pending if any data child is missing a result OR
+            # any child was sent back for correction. 'heading' format
+            # children are section markers — never pending.
             if any(
                 (not c.result_value) or getattr(c, 'needs_correction', False)
                 for c in top.children
+                if not getattr(c.test, 'is_heading', False)
             ):
                 result.append(top)
         else:
@@ -59,8 +61,10 @@ def order_leaf_counts(order):
     done = 0
     for top in order.top_level_items:
         if top.has_children:
-            total += len(top.children)
-            done += sum(1 for c in top.children if c.result_value)
+            kids = [c for c in top.children
+                    if not getattr(c.test, 'is_heading', False)]
+            total += len(kids)
+            done += sum(1 for c in kids if c.result_value)
         else:
             total += 1
             if top.result_value:

@@ -288,8 +288,9 @@ def mark_received(order_id):
 
     if order.status == OrderStatus.PENDING:
         order.status = OrderStatus.COLLECTED
-    if not order.sample_collected_at:
-        order.sample_collected_at = _dt.utcnow()
+    # The receive click IS the collection event — always stamp it
+    # (overwrites the registration-time value, incl. recollections).
+    order.sample_collected_at = _dt.utcnow()
 
     # Received tests enter the 'received' stage — they MUST pass through
     # /lab/in-process (TEST IN PROCESS click) before results entry.

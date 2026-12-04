@@ -182,7 +182,10 @@ class Order(BaseModel):
 
         for item in top:
             if item.has_children:
-                if not all(c.result_value for c in item.children):
+                if not all(
+                    c.result_value for c in item.children
+                    if not getattr(c.test, 'is_heading', False)
+                ):
                     return False
             else:
                 if not item.result_value:
@@ -494,8 +497,8 @@ class OrderItem(BaseModel):
         as ONE of its non-header children has a value. Blanks in a saved panel
         are intentional (e.g. a urine test where some params are N/A).
 
-        Section headers ("**PHYSICAL EXAMINATION" etc.) are layout markers
-        and never count.
+        Section headers ("**PHYSICAL EXAMINATION" etc. or tests with the
+        'heading' result format) are layout markers and never count.
         """
         if not self.has_children:
             return False
@@ -503,6 +506,7 @@ class OrderItem(BaseModel):
             c for c in self.children
             if c.test is not None
             and not (c.test.name or '').strip().startswith('**')
+            and not getattr(c.test, 'is_heading', False)
         ]
         if not data_children:
             return False

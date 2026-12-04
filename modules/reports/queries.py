@@ -232,6 +232,7 @@ def pending_sheet(date_from=None, date_to=None, q=''):
                     c for c in top.children
                     if c.test is not None
                     and not (c.test.name or '').lstrip().startswith('**')
+                    and not getattr(c.test, 'is_heading', False)
                 ]
                 if data_children:
                     if any(

@@ -566,6 +566,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
     _section_header_rows = []
     _section_hdr_row_indices = []
+    _heading_rows = set()   # 'heading'-format parameter rows (blue tint)
     _colhdr_rows = []
     _needs_colhdr = False  # default; will flip on for the first section
     _pending_sec_title = None   # title of the section awaiting its first printable item
@@ -779,6 +780,10 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     _seen.add(_sec)
                     _ordered_sections.append(_sec)
 
+            heading_hdr_style = ParagraphStyle(
+                'PanelHeadingHdr', parent=styles['Normal'], fontSize=10,
+                fontName='Helvetica-Bold', textColor=colors.HexColor('#0f172a'),
+            )
             section_hdr_style = ParagraphStyle(
                 'PanelSectionHdr', parent=styles['Normal'], fontSize=9.5,
                 fontName='Helvetica-Bold', textColor=colors.HexColor('#212529'),
@@ -804,6 +809,22 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
                 for child in [c for c in _sorted_children(item)
                               if (getattr(c.test, 'panel_section', None) or '').strip() == _sec]:
+                    # 'heading' format children are section markers — render
+                    # as a bold spanning sub-header, never a data row.
+                    if getattr(child.test, 'is_heading', False):
+                        _hn = 2 if _panel_qual else (4 + nprev_p + rep_panel)
+                        _sh = [Paragraph((child.test.name or '').upper(), heading_hdr_style)]
+                        _sh += [Paragraph('', cell_style)] * (_hn - 1)
+                        data.append(_sh)
+                        _data_rep.append((rep_panel, nprev_p))
+                        _section_hdr_row_indices.append(row_idx)
+                        _heading_rows.add(row_idx)
+                        if _panel_qual:
+                            _qual_rows.add(row_idx)
+                            _qual_span_rows.add(row_idx)
+                        row_idx += 1
+                        continue
+
                     flag, _crit = _efo(child.test, child.result_value, order)
                     if flag == 'abnormal':
                         abnormal_rows.append(row_idx)
@@ -1069,6 +1090,18 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                             ('LINEABOVE', (0, local_r), (-1, local_r), 1.0, colors.HexColor('#adb5bd')),
                             ('LINEBELOW', (0, local_r), (-1, local_r), 0.8, colors.HexColor('#adb5bd')),
                         ])
+                for _r in _section_hdr_row_indices:
+                    if start_idx <= _r < sep_idx:
+                        local_r = _r - start_idx
+                        zebra_cmds.extend([
+                            ('SPAN', (0, local_r), (-1, local_r)),
+                            ('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dee2e6')),
+                            ('LINEBELOW', (0, local_r), (-1, local_r), 0.5, colors.HexColor('#adb5bd')),
+                        ])
+                for _r in _heading_rows:
+                    if start_idx <= _r < sep_idx:
+                        local_r = _r - start_idx
+                        zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dbeafe')))
                 for _r in _qual_span_rows:
                     if start_idx <= _r < sep_idx:
                         local_r = _r - start_idx
@@ -1155,6 +1188,18 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         ('LINEABOVE', (0, local_r), (-1, local_r), 1.0, colors.HexColor('#adb5bd')),
                         ('LINEBELOW', (0, local_r), (-1, local_r), 0.8, colors.HexColor('#adb5bd')),
                     ])
+            for _r in _section_hdr_row_indices:
+                if start_idx <= _r < len(data):
+                    local_r = _r - start_idx
+                    zebra_cmds.extend([
+                        ('SPAN', (0, local_r), (-1, local_r)),
+                        ('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dee2e6')),
+                        ('LINEBELOW', (0, local_r), (-1, local_r), 0.5, colors.HexColor('#adb5bd')),
+                    ])
+            for _r in _heading_rows:
+                if start_idx <= _r < len(data):
+                    local_r = _r - start_idx
+                    zebra_cmds.append(('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#dbeafe')))
             for _r in _qual_span_rows:
                 if start_idx <= _r:
                     local_r = _r - start_idx
@@ -1265,6 +1310,10 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         style.append(('SPAN', (0, _r), (-1, _r)))
         style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#dee2e6')))
         style.append(('LINEBELOW', (0, _r), (-1, _r), 0.5, colors.HexColor('#adb5bd')))
+
+    # 'Heading / Section Header' parameter rows — stronger blue tint
+    for _r in _heading_rows:
+        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#dbeafe')))
 
     # Column header rows: thin underline below + soft gray background
     for _r in _colhdr_rows:

@@ -44,8 +44,12 @@ def _company_rate(form, test_id, fallback_price):
 
 
 def _is_parameter_marker(test):
-    """True for '**'-prefixed parameter/section markers — never billable."""
-    return bool(test) and (test.name or '').strip().startswith('**')
+    """True for '**'-prefixed names or 'heading'-format tests —
+    section markers that are never billable."""
+    return bool(test) and (
+        (test.name or '').strip().startswith('**')
+        or getattr(test, 'is_heading', False)
+    )
 
 
 def create_patient(form):
@@ -141,15 +145,11 @@ def create_order(patient, tests, form, user):
             referred_by_name = referred_by
 
     # ---------- Sample date ----------
+    # The form's datetime-local value is Asia/Karachi wall time — convert
+    # to naive UTC for storage (display layer adds PKT back).
+    from core.helpers import local_input_to_utc
     sample_date_str = form.get('sample_date') or ''
-    sample_collected_at = None
-    if sample_date_str:
-        try:
-            sample_collected_at = datetime.strptime(
-                sample_date_str.replace('T', ' ')[:16], '%Y-%m-%d %H:%M'
-            )
-        except (ValueError, TypeError):
-            sample_collected_at = None
+    sample_collected_at = local_input_to_utc(sample_date_str)
     if not sample_collected_at:
         sample_collected_at = datetime.utcnow()
 
@@ -373,8 +373,12 @@ def change_order_status(order, new_status, user):
     """Update status. Returns True on success, False if invalid."""
     if new_status not in OrderStatus.CHOICES:
         return False
+    old_status = order.status
     order.status = new_status
-    if new_status == OrderStatus.COLLECTED and not order.sample_collected_at:
+    # Transitioning INTO collected stamps the real collection time —
+    # overwrites the registration-time value.
+    if (new_status == OrderStatus.COLLECTED
+            and old_status != OrderStatus.COLLECTED):
         order.sample_collected_at = datetime.utcnow()
     db.session.commit()
     log_action('status', 'order', order.id,
@@ -882,11 +886,10 @@ def update_order_full(order, form, test_ids, user):
 
     sample_date_str = form.get('sample_date') or ''
     if sample_date_str:
-        try:
-            order.sample_collected_at = datetime.strptime(
-                sample_date_str.replace('T', ' ')[:16], '%Y-%m-%d %H:%M')
-        except (ValueError, TypeError):
-            pass
+        from core.helpers import local_input_to_utc
+        parsed = local_input_to_utc(sample_date_str)
+        if parsed:
+            order.sample_collected_at = parsed
     if 'notes' in form:
         order.notes = (form.get('notes') or '').strip() or None
 
