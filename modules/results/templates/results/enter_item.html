@@ -1,5 +1,5 @@
 ﻿{% extends 'base.html' %}
-{% block title %}Enter Result â€” {{ item.test.name }}{% endblock %}
+{% block title %}Enter Result - {{ item.test.name }}{% endblock %}
 
 {% block head %}
 <style>
@@ -34,36 +34,65 @@
   .ei-band {
     display: grid;
     grid-template-columns: repeat(4, minmax(0,1fr));
-    gap: 8px 20px;
-    background: #dbeafe;
-    border: 2px solid #2563eb;
+    gap: 10px 24px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
     border-radius: 10px;
-    padding: 10px 14px;
+    padding: 12px 20px;
     margin-bottom: 12px;
     font-size: 0.86rem;
+    align-items: center;
   }
-  .ei-band > div { display: flex; align-items: baseline; gap: 8px; }
+  .ei-band.has-photo { grid-template-columns: auto repeat(4, minmax(0,1fr)); }
+  .ei-band > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ei-band .k {
-    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.06em; color: #1d4ed8; white-space: nowrap; min-width: 78px;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: #475569; white-space: nowrap;
   }
   .ei-band .v {
-    font-weight: 600; 
-    color: #1e3a63; white-space: nowrap;
+    font-weight: 700;
+    color: #0f172a; font-size: 14px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .ei-band .v.name {  font-weight: 700; }
+  .ei-band .v.name { color: #0f172a; }
   .ei-photo {
     width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
-    border: 2px solid rgba(255,255,255,.7); flex-shrink: 0;
+    border: 2px solid #bfdbfe; flex-shrink: 0; align-self: center;
   }
-  .ei-photo-ph {
+  .ei-avatar {
     width: 44px; height: 44px; border-radius: 8px; flex-shrink: 0;
-    background: rgba(255,255,255,.18); display: flex; align-items: center;
-    justify-content: center; font-size: 1.3rem; color: rgba(255,255,255,.85);
+    align-self: center;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff; font-weight: 700; font-size: 0.95rem;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid #bfdbfe; letter-spacing: 0.02em;
+    user-select: none;
   }
-  [data-bs-theme="dark"] .ei-band { background: #1e3a8a; border-color: #3b82f6; }
-  [data-bs-theme="dark"] .ei-band .k { color: #93c5fd; }
-  [data-bs-theme="dark"] .ei-band .v { color: #dbeafe; }
+  [data-bs-theme="dark"] .ei-band { background: #172554; border-color: #1e3a8a; }
+  [data-bs-theme="dark"] .ei-band .k { color: #94a3b8; }
+  [data-bs-theme="dark"] .ei-band .v { color: #f1f5f9; }
+
+  /* ============ Header pills / back link ============ */
+  .ei-back-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: rgba(255,255,255,0.9); text-decoration: none;
+    font-size: 0.75rem; font-weight: 500; letter-spacing: 0.02em;
+    padding: 6px 14px; border-radius: 6px;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    transition: background .12s, color .12s;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .ei-back-pill:hover { background: rgba(255,255,255,0.25); color: #fff; text-decoration: none; }
+  .ei-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.15); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 4px 10px; border-radius: 6px;
+    font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    white-space: nowrap;
+  }
 
   /* ============ Action bar ============ */
   .ei-bar { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
@@ -242,16 +271,34 @@
 .ei-header {
   display: flex !important;
   justify-content: space-between !important;
-  align-items: flex-end !important;
+  align-items: center !important;
   background: linear-gradient(135deg, #1a3d7c 0%, #0d6efd 100%) !important;
-  border: 2px solid #212529 !important;
+  border: 1px solid rgba(255,255,255,0.18) !important;
   border-radius: 10px !important;
-  padding: 16px 20px !important;
-  margin-bottom: 16px !important;
+  padding: 10px 20px !important;
+  margin-bottom: 12px !important;
   color: #fff !important;
   flex-wrap: wrap !important;
-  gap: 8px !important;
+  gap: 10px !important;
 }
+.ei-header-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+  min-width: 0 !important;
+}
+.ei-header .ei-title {
+  font-size: 1.125rem !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+  text-transform: none !important;
+  letter-spacing: 0.03em !important;
+  line-height: 1 !important;
+  color: #fff !important;
+  white-space: nowrap;
+}
+.ei-header .ei-title i { color: #fff !important; font-size: 1rem; }
 .ei-header h1, .ei-header h2, .ei-header h3, .ei-title {
   font-size: 1.25rem !important;
   font-weight: 700 !important;
@@ -322,6 +369,11 @@
 .ei-table tbody td:last-child { border-right: none !important; }
 .ei-table tbody tr:last-child td { border-bottom: none !important; }
 .ei-table tbody tr:hover td { background: #eaf2ff !important; }
+.ei-table tbody td.name {
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  font-size: 0.85rem !important;
+}
 
 /* ===== UNIFORM TABLE SIZES (ALL PAGES) ===== */
 table[class$="-table"] thead th {
@@ -438,37 +490,42 @@ table[class$="-table"] tbody td {
 {% endblock %}
 
 {% block content %}
+{% set _fmt_raw = (item.test.result_format or 'numeric')|lower %}
+{% if item.has_children %}{% set fmt_badge = 'Panel' %}
+{% elif _fmt_raw == 'qualitative' %}{% set fmt_badge = 'Qualitative' %}
+{% elif _fmt_raw == 'semi_quant' %}{% set fmt_badge = 'Semi-Quantitative' %}
+{% elif _fmt_raw == 'titre' %}{% set fmt_badge = 'Titre' %}
+{% elif _fmt_raw == 'numeric' %}{% set fmt_badge = 'Numeric' %}
+{% else %}{% set fmt_badge = item.test.format_label or _fmt_raw %}{% endif %}
 <div class="ei-page">
 
   <div class="ei-header">
-    <div>
-      <a href="{{ url_for('results.enter', order_id=order.id) }}"
-         style="font-size:0.72rem;color:#6c757d;text-decoration:none;">
-        <i class="bi bi-arrow-left"></i> Back to Result Entry Page
-      </a>
-      <h1 class="ei-title" style="margin-top:4px;">
-        <i class="bi bi-pencil-square"></i> {{ item.test.name }}
-      </h1>
-      <div class="ei-sub">
-        Code <b>{{ item.test.code }}</b> ·
-        Format <b>{{ item.test.result_format or 'numeric' }}</b>
-      </div>
+    <div class="ei-header-left">
+      <h1 class="ei-title"><i class="bi bi-pencil-square"></i> {{ item.test.name }}</h1>
+      <span class="ei-pill"><i class="bi bi-upc"></i> Code {{ item.test.code }}</span>
+      <span class="ei-pill"><i class="bi bi-tags"></i> {{ fmt_badge }}</span>
     </div>
+    <a href="{{ url_for('results.enter', order_id=order.id) }}" class="ei-back-pill">
+      <i class="bi bi-arrow-left"></i> Back to Result Entry Page
+    </a>
   </div>
 
-  {# ============ HEADER BAND ============ #}
-  <div class="ei-band">
+  {# ============ PATIENT INFO BAND ============ #}
+  {% set _pname = (order.patient_display_name or '')|trim %}
+  {% set _pparts = _pname.split(' ') %}
+  {% set _initials = ((_pparts[0][0] if _pparts and _pparts[0] else '') ~ (_pparts[1][0] if _pparts|length > 1 and _pparts[1] else ''))|upper %}
+  <div class="ei-band has-photo">
     {% if order.patient.photo_path %}
     <a href="{{ url_for('patients.patient_photo', patient_id=order.patient.id) }}" target="_blank" title="View patient photo">
       <img src="{{ url_for('patients.patient_photo', patient_id=order.patient.id) }}" class="ei-photo" alt="">
     </a>
     {% else %}
-    <span class="ei-photo-ph"><i class="bi bi-person"></i></span>
+    <span class="ei-avatar" title="{{ order.patient_display_name }}">{{ _initials or 'PT' }}</span>
     {% endif %}
-    <div><span class="k">Lab No:</span> <span class="v">{{ order.order_code }}</span></div>
-    <div><span class="k">Patient:</span> <span class="v name">{{ order.patient_display_name }}</span></div>
-    <div><span class="k">Patient No:</span> <span class="v">{{ order.patient.patient_code }}</span></div>
-    <div><span class="k">Gender/Age:</span> <span class="v">{{ order.patient_display_gender or 'â€”' }} / {{ order.patient_display_age or 'â€”' }}</span></div>
+    <div><span class="k">Lab No:</span><span class="v">{{ order.order_code }}</span></div>
+    <div><span class="k">Patient Name:</span><span class="v name">{{ order.patient_display_name }}</span></div>
+    <div><span class="k">Patient No:</span><span class="v">{{ order.patient.patient_code }}</span></div>
+    <div><span class="k">Gender / Age:</span><span class="v">{{ order.patient_display_gender or '—' }} / {{ order.patient_display_age or '—' }}</span></div>
   </div>
 
   {# ============ FORM ============ #}
@@ -507,22 +564,25 @@ table[class$="-table"] tbody td {
       <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:22%;">Test Name</th>
-            <th style="width:12%;">Result</th>
+            <th style="width:20%;">Test Name</th>
+            <th style="width:13%;">Result</th>
             <th style="width:15%;">Remarks</th>
-            <th style="width:10%;" title="Most recent previous result">Old Result</th>
-            <th style="width:8%;">Unit</th>
-            <th style="width:10%;">Mini Value</th>
-            <th style="width:11%;">Max Value</th>
-            <th style="width:12%;">Test Repeat</th>
+            <th style="width:9%;" title="Most recent previous result">Old Result</th>
+            <th style="width:7%;">Unit</th>
+            <th style="width:23%;">Reference Range</th>
+            <th style="width:13%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
           {% for c in (sorted_children if sorted_children else item.children) %}
-          {% if (c.test.result_format or '')|lower == 'heading' %}
-          <tr class="ei-heading"><td colspan="8">{{ c.test.name }}</td></tr>
+          {% set _chdr = ((c.test.result_format or '')|lower == 'heading')
+                          or c.test.is_heading
+                          or ((c.test.name or '')|trim).startswith('**') %}
+          {% if _chdr %}
+          <tr class="ei-heading"><td colspan="7">{{ (c.test.name or '')|replace('**','')|trim }}</td></tr>
           {% else %}
           {% set meta = rng_meta(c.test, order) %}
+          {% set _opts = c.test.default_results|selectattr('is_active')|selectattr('result_name')|sort(attribute='id')|map(attribute='result_name')|unique|list %}
           {% set prev = (prev_map|default({})).get(((c.test.name or '')|lower)) or [] %}
           {% set cres = c.result %}
           <tr data-name="{{ c.test.name }}">
@@ -531,8 +591,15 @@ table[class$="-table"] tbody td {
               <input type="text" name="result_value_{{ c.id }}"
                      value="{{ c.result_value or '' }}"
                      class="ei-input ei-result" autocomplete="off"
+                     {% if _opts %}list="eid-{{ c.id }}"{% endif %}
                      data-min="{{ meta.min if meta.min is not none else '' }}"
-                     data-max="{{ meta.max if meta.max is not none else '' }}">
+                     data-max="{{ meta.max if meta.max is not none else '' }}"
+                     data-normal="{{ meta.normal }}">
+              {% if _opts %}
+              <datalist id="eid-{{ c.id }}">
+                {% for o in _opts %}<option value="{{ o }}"></option>{% endfor %}
+              </datalist>
+              {% endif %}
             </td>
             <td class="ei-remark">
               <span class="ei-remark-preview{% if not c.result_notes %} ei-hidden{% endif %}">{{ c.result_notes }}</span>
@@ -547,8 +614,7 @@ table[class$="-table"] tbody td {
             <td class="unit" style="text-align:center;font-size:0.72rem;">
               {{ meta.unit }}
             </td>
-            <td class="ei-num">{{ '%.2f'|format(meta.min) if meta.min is not none }}</td>
-            <td class="ei-num">{{ '%.2f'|format(meta.max) if meta.max is not none }}</td>
+            <td class="ref" style="font-size:0.78rem;color:var(--bs-secondary-color);">{{ meta.display or '—' }}</td>
             <td>
               <input type="number" name="repeat_{{ c.id }}" min="0" step="1"
                      value="{{ (cres.no_of_repeat or 0) if cres else 0 }}"
@@ -567,7 +633,7 @@ table[class$="-table"] tbody td {
               </button>
               <span class="ei-check-msg"></span>
             </td>
-            <td colspan="6">
+            <td colspan="5">
               <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
               <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
                         class="ei-overall-input" rows="1"
@@ -590,22 +656,25 @@ table[class$="-table"] tbody td {
         <i class="bi bi-clipboard2-pulse"></i> Result Entry
       </div>
       {% set meta = rng_meta(item.test, order) %}
+      {% set _opts = item.test.default_results|selectattr('is_active')|selectattr('result_name')|sort(attribute='id')|map(attribute='result_name')|unique|list %}
       {% set prev = (prev_map|default({})).get(((item.test.name or '')|lower)) or [] %}
       {% set ires = item.result %}
       <table class="ei-table" data-calcs="{{ calc_defs|default([])|tojson }}">
         <thead>
           <tr>
-            <th style="width:22%;">Test Name</th>
-            <th style="width:12%;">Result</th>
+            <th style="width:20%;">Test Name</th>
+            <th style="width:13%;">Result</th>
             <th style="width:15%;">Remarks</th>
-            <th style="width:10%;" title="Most recent previous result">Old Result</th>
-            <th style="width:8%;">Unit</th>
-            <th style="width:10%;">Mini Value</th>
-            <th style="width:11%;">Max Value</th>
-            <th style="width:12%;">Test Repeat</th>
+            <th style="width:9%;" title="Most recent previous result">Old Result</th>
+            <th style="width:7%;">Unit</th>
+            <th style="width:23%;">Reference Range</th>
+            <th style="width:13%;">Test Repeat</th>
           </tr>
         </thead>
         <tbody>
+          {% if ((item.test.name or '')|trim).startswith('**') %}
+          <tr class="ei-heading"><td colspan="7">{{ (item.test.name or '')|replace('**','')|trim }}</td></tr>
+          {% else %}
           <tr data-name="{{ item.test.name }}">
             <td class="name">
               {{ item.test.name }}
@@ -618,8 +687,15 @@ table[class$="-table"] tbody td {
               <input type="text" name="result_value_{{ item.id }}"
                      value="{{ item.result_value or '' }}"
                      class="ei-input ei-result" placeholder="Enter value" autocomplete="off" autofocus
+                     {% if _opts %}list="eid-{{ item.id }}"{% endif %}
                      data-min="{{ meta.min if meta.min is not none else '' }}"
-                     data-max="{{ meta.max if meta.max is not none else '' }}">
+                     data-max="{{ meta.max if meta.max is not none else '' }}"
+                     data-normal="{{ meta.normal }}">
+              {% if _opts %}
+              <datalist id="eid-{{ item.id }}">
+                {% for o in _opts %}<option value="{{ o }}"></option>{% endfor %}
+              </datalist>
+              {% endif %}
             </td>
             <td class="ei-remark">
               <span class="ei-remark-preview{% if not item.result_notes %} ei-hidden{% endif %}">{{ item.result_notes }}</span>
@@ -634,14 +710,14 @@ table[class$="-table"] tbody td {
             <td class="unit" style="text-align:center;font-size:0.72rem;">
               {{ meta.unit }}
             </td>
-            <td class="ei-num">{{ '%.2f'|format(meta.min) if meta.min is not none }}</td>
-            <td class="ei-num">{{ '%.2f'|format(meta.max) if meta.max is not none }}</td>
+            <td class="ref" style="font-size:0.78rem;color:var(--bs-secondary-color);">{{ meta.display or '—' }}</td>
             <td>
               <input type="number" name="repeat_{{ item.id }}" min="0" step="1"
                      value="{{ (ires.no_of_repeat or 0) if ires else 0 }}"
                      class="ei-input ei-repeat">
             </td>
           </tr>
+          {% endif %}
         </tbody>
         <tfoot>
           <tr>
@@ -652,7 +728,7 @@ table[class$="-table"] tbody td {
               </button>
               <span class="ei-check-msg"></span>
             </td>
-            <td colspan="6">
+            <td colspan="5">
               <label class="ei-overall-label" for="overall_notes_{{ item.id }}">Overall Test Remarks / Interpretation</label>
               <textarea id="overall_notes_{{ item.id }}" name="overall_notes_{{ item.id }}"
                         class="ei-overall-input" rows="1"
@@ -685,6 +761,66 @@ table[class$="-table"] tbody td {
 <script>
 (function(){
   function _norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
+
+  // Canonical form so 'Nil' counts as normal when the expected value is
+  // 'Negative' (and similar synonyms used across urine panels).
+  function _canon(s){
+    var n=_norm(s);
+    return ({nil:'negative',absent:'negative',none:'negative',
+             notdetected:'negative',nonreactive:'negative'})[n]||n;
+  }
+
+  // Extract numeric bounds from a reference/normal string.
+  // Returns [lo, hi]; either side may be null; [null,null] = not numeric.
+  function _bounds(s){
+    s=String(s||'');
+    var m=s.match(/(-?\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(-?\d+(?:\.\d+)?)/i);
+    if(m){ return [parseFloat(m[1]),parseFloat(m[2])]; }
+    var hi=s.match(/<\s*=?\s*(-?\d+(?:\.\d+)?)/);
+    if(hi){ return [null,parseFloat(hi[1])]; }
+    var lo=s.match(/>\s*=?\s*(-?\d+(?:\.\d+)?)/);
+    if(lo){ return [parseFloat(lo[1]),null]; }
+    return [null,null];
+  }
+
+  // Real-time range/normal validation for one result input.
+  // Numeric values are checked against data-min/data-max and against a
+  // numeric normal range; qualitative values are compared (canonically)
+  // with the expected normal string. Toggles the .ei-out highlight.
+  function _validateResult(inp){
+    var raw=(inp.value||'').trim();
+    var bad=false;
+    if(raw!==''){
+      var v=parseFloat(raw);
+      var lo=inp.getAttribute('data-min'), hi=inp.getAttribute('data-max');
+      var normal=(inp.getAttribute('data-normal')||'').trim();
+      var nb=_bounds(normal);
+      if(!isNaN(v)){
+        if(lo!==null&&lo!==''&&v<parseFloat(lo)){ bad=true; }
+        if(hi!==null&&hi!==''&&v>parseFloat(hi)){ bad=true; }
+        if(!bad&&nb[0]!==null&&nb[1]!==null&&(v<nb[0]||v>nb[1])){ bad=true; }
+        if(!bad&&normal&&nb[0]===null&&nb[1]===null&&isNaN(parseFloat(normal))){
+          // numeric entry vs a text normal (e.g. 'Negative'); 0 counts as negative
+          bad=!(v===0&&_canon(normal)==='negative');
+        }
+      }else if(normal){
+        if(nb[0]!==null||nb[1]!==null){
+          bad=true; // free text cannot satisfy a numeric normal range
+        }else{
+          var nn=_canon(normal), rv=_canon(raw);
+          bad = nn!=='' && rv!==nn;
+        }
+      }
+    }
+    inp.classList.toggle('ei-out',bad);
+    return bad;
+  }
+
+  // Highlight as the technician types
+  document.addEventListener('input',function(e){
+    var t=e.target;
+    if(t&&t.classList&&t.classList.contains('ei-result')){ _validateResult(t); }
+  });
 
   function _rowValue(table, name){
     var tr=_findRow(table,name);
@@ -756,24 +892,13 @@ table[class$="-table"] tbody td {
       if(tr){ var inp=tr.querySelector('.ei-result'); if(inp){ inp.readOnly=true; } }
     });
 
-    // 2) Range validation against Mini/Max Value
+    // 2) Range / normal-value validation (numeric bounds + qualitative normal)
     var bad=0, checked=0;
     table.querySelectorAll('tr[data-name]').forEach(function(tr){
       var inp=tr.querySelector('.ei-result');
       if(!inp){ return; }
-      var raw=(inp.value||'').trim();
-      var isBad=false;
-      if(raw!==''){
-        var v=parseFloat(raw);
-        if(!isNaN(v)){
-          checked++;
-          var lo=inp.getAttribute('data-min'), hi=inp.getAttribute('data-max');
-          if(lo!==null&&lo!==''&&v<parseFloat(lo)){ isBad=true; }
-          if(hi!==null&&hi!==''&&v>parseFloat(hi)){ isBad=true; }
-        }
-      }
-      inp.classList.toggle('ei-out',isBad);
-      if(isBad){ bad++; }
+      if((inp.value||'').trim()!==''){ checked++; }
+      if(_validateResult(inp)){ bad++; }
     });
 
     if(msg){
@@ -784,7 +909,7 @@ table[class$="-table"] tbody td {
         msg.textContent='All '+checked+' result'+(checked>1?'s':'')+' within range';
         msg.style.color='#198754';
       }else{
-        msg.textContent='No numeric results to check';
+        msg.textContent='No results to check';
         msg.style.color='#6c757d';
       }
     }

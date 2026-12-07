@@ -21,7 +21,7 @@ from . import services as svc
 @login_required
 @permission_required('view_results')
 def index():
-    """Pending results â€” grouped by ORDER.
+    """Pending results - grouped by ORDER.
 
     Shows ONE row per order. Expanding the row (click [+]) reveals
     the top-level tests that still need technician action:

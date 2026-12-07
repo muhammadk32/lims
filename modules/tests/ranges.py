@@ -331,13 +331,24 @@ def parse_range_bounds(text):
 
 
 def range_meta_for_order(test, order):
-    """Return {'min','max','unit','text'} for the result-entry grid.
+    """Return {'min','max','unit','text','display','normal'} for the entry grid.
 
     min/max are parsed from the patient's resolved reference range;
     unit prefers the matched TestReferenceRange.unit, then test.unit.
+    'display' is the unified reference-range string shown in the grid —
+    a formatted 'min - max' for numeric ranges or the qualitative normal
+    value (e.g. 'Negative', 'Nil') stored on test.normal_range.
+    AdamLab stores 0/0 as "no range"; it is treated as empty here.
+    'normal' is the raw normal_range text used for qualitative checks.
     """
     text = resolve_range_for_order(test, order) or ''
-    lo, hi = parse_range_bounds(text)
+    tlo, thi = parse_range_bounds(text)
+    text_ok = (bool(text) and text.strip() not in ('—', '-', '–', '')
+               and not (tlo == 0.0 and thi == 0.0))
+    lo, hi = tlo, thi
+    if lo == 0.0 and hi == 0.0:
+        lo = hi = None
+
     unit = ''
     patient = getattr(order, 'patient', None) if order is not None else None
     if patient is not None:
@@ -349,5 +360,23 @@ def range_meta_for_order(test, order):
             unit = ''
     if not unit:
         unit = getattr(test, 'unit', '') or ''
-    return {'min': lo, 'max': hi, 'unit': unit, 'text': text}
+
+    normal = (getattr(test, 'normal_range', '') or '').strip()
+    nlo, nhi = parse_range_bounds(normal)
+    if nlo == 0.0 and nhi == 0.0:
+        nlo = nhi = None
+    if lo is None and hi is None:
+        lo, hi = nlo, nhi
+
+    if lo is not None and hi is not None:
+        display = f'{lo:g} - {hi:g}'
+    elif text_ok:
+        display = text.strip()
+    elif normal:
+        display = normal
+    else:
+        display = ''
+
+    return {'min': lo, 'max': hi, 'unit': unit, 'text': text,
+            'display': display, 'normal': normal}
 

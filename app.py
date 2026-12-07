@@ -84,7 +84,8 @@ def create_app(config_name=None):
             from modules.tests.ranges import range_meta_for_order
             return range_meta_for_order(test, order)
         except Exception:
-            return {'min': None, 'max': None, 'unit': '', 'text': ''}
+            return {'min': None, 'max': None, 'unit': '', 'text': '',
+                    'display': '', 'normal': ''}
 
     _QUALITATIVE_TERMS = {
         'negative', 'positive', 'reactive', 'non reactive', 'nonreactive',

@@ -250,7 +250,7 @@ def _handle_new_order_post():
         )
     flash(
         f'Lab # {order.order_code} created for {patient.full_name} '
-        f'â€” Total: {order.final_total:.2f}',
+        f' - Total: {order.final_total:.2f}',
         'success',
     )
     # Show the printable bill first; user clicks Continue for the order
