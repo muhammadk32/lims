@@ -29,7 +29,7 @@
             <td><input type="text" name="result_value_{{ child.id }}"
                        value="{{ child.result_value or '' }}" class="msc-in"
                        autocomplete="off"></td>
-            <td class="msc-ref">{{ rng(child.test, order) or (child.test.normal_range or '') }}</td>
+            <td class="msc-ref">{{ rng(child.test, order, child) or (child.test.normal_range or '') }}</td>
           </tr>
         {% endfor %}
       {% else %}

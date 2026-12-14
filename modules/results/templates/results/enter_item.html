@@ -581,7 +581,7 @@ table[class$="-table"] tbody td {
           {% if _chdr %}
           <tr class="ei-heading"><td colspan="7">{{ (c.test.name or '')|replace('**','')|trim }}</td></tr>
           {% else %}
-          {% set meta = rng_meta(c.test, order) %}
+          {% set meta = rng_meta(c.test, order, c) %}
           {% set _opts = c.test.default_results|selectattr('is_active')|selectattr('result_name')|sort(attribute='id')|map(attribute='result_name')|unique|list %}
           {% set prev = (prev_map|default({})).get(((c.test.name or '')|lower)) or [] %}
           {% set cres = c.result %}
@@ -655,7 +655,7 @@ table[class$="-table"] tbody td {
       <div class="ei-card-hd">
         <i class="bi bi-clipboard2-pulse"></i> Result Entry
       </div>
-      {% set meta = rng_meta(item.test, order) %}
+      {% set meta = rng_meta(item.test, order, item) %}
       {% set _opts = item.test.default_results|selectattr('is_active')|selectattr('result_name')|sort(attribute='id')|map(attribute='result_name')|unique|list %}
       {% set prev = (prev_map|default({})).get(((item.test.name or '')|lower)) or [] %}
       {% set ires = item.result %}

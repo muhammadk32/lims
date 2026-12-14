@@ -825,7 +825,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         row_idx += 1
                         continue
 
-                    flag, _crit = _efo(child.test, child.result_value, order)
+                    flag, _crit = _efo(child.test, child.result_value, order, child)
                     if flag == 'abnormal':
                         abnormal_rows.append(row_idx)
                         if _crit:
@@ -842,7 +842,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     else:
                         row = [
                             _name_cell,
-                            Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order), child.test),
+                            Paragraph('', cell_ctr) if child_is_pcr else _range_cell(_rrfo(child.test, order, child), child.test),
                             Paragraph('' if child_is_pcr else (child.test.unit or '-'), cell_ctr),
                             Paragraph('', cell_ctr) if child_is_pcr else _result_cell(child.result_value, getattr(child, 'result_notes', None)),
                         ]
@@ -900,7 +900,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             if _fc:
                 _append_span_row(_fc, rep_panel, nprev_p, _panel_qual)
         else:
-            flag, _crit = _efo(item.test, item.result_value, order)
+            flag, _crit = _efo(item.test, item.result_value, order, item)
 
             is_pcr = (item.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
             is_culture = (item.test.result_format or '').lower() in ('culture', 'culture_sensitivity')
@@ -912,7 +912,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             if getattr(item.test, 'show_result_graph', False):
                 try:
                     from modules.reports.graph import graph_params as _gparams
-                    _gp = _gparams(item.test, item.result_value, order)
+                    _gp = _gparams(item.test, item.result_value, order, item)
                 except Exception:
                     _gp = None
             if _gp is not None:
@@ -1033,7 +1033,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
                 row = [
                     Paragraph(item.test.name, cell_bold),
-                    _range_cell(_rrfo(item.test, order), item.test),
+                    _range_cell(_rrfo(item.test, order, item), item.test),
                     Paragraph(item.test.unit or '-', cell_ctr),
                     _result_cell(item.result_value, getattr(item, 'result_notes', None)),
                 ]

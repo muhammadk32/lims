@@ -26,7 +26,7 @@ def _sorted_children(item):
 
 
 
-def _rrfo(test, order):
+def _rrfo(test, order, item=None):
     """Wrap resolve_range_for_order: strip all HTML, return plain text.
 
     Handles the common case where the stored range is a Word-paste blob:
@@ -40,7 +40,7 @@ def _rrfo(test, order):
       3. If nothing usable found, return '-'.
     """
     try:
-        raw = _rrfo_raw(test, order)
+        raw = _rrfo_raw(test, order, item)
     except Exception:
         return '-'
     if not raw:
@@ -200,7 +200,7 @@ def _is_qualitative_panel(item, order):
                 getattr(child, 'result_value', None)):
             continue
         try:
-            range_text = _rrfo(test, order)
+            range_text = _rrfo(test, order, child)
         except Exception:
             range_text = '-'
         if (_emptyish_report_value(getattr(test, 'unit', None))

@@ -377,10 +377,10 @@ table[class$="-table"] tbody td {
                 {{ child.result_value or '—' }}
               </td>
               <td class="unit">{{ child.test.unit or '—' }}</td>
-              <td class="range">{{ rng(child.test, order) or '—' }}</td>
+              <td class="range">{{ rng(child.test, order, child) or '—' }}</td>
               <td>
                 {% if child.result_value %}
-                  {% set flag = check_flag(rng(child.test, order), child.result_value) %}
+                  {% set flag = check_flag(rng(child.test, order, child), child.result_value) %}
                   <span class="flag-badge {{ flag }}">{{ flag|capitalize }}</span>
                 {% else %}
                   <span class="flag-badge unknown">—</span>
@@ -400,10 +400,10 @@ table[class$="-table"] tbody td {
                 {% endif %}
               </td>
               <td class="unit">{{ item.test.unit or '—' }}</td>
-              <td class="range">{{ rng(item.test, order) or '—' }}</td>
+              <td class="range">{{ rng(item.test, order, item) or '—' }}</td>
               <td>
                 {% if item.result_value %}
-                  {% set flag = check_flag(rng(item.test, order), item.result_value) %}
+                  {% set flag = check_flag(rng(item.test, order, item), item.result_value) %}
                   <span class="flag-badge {{ flag }}">{{ flag|capitalize }}</span>
                 {% else %}
                   <span class="flag-badge unknown">—</span>

@@ -504,6 +504,20 @@ def save_item_result(item, form, user):
         if user is not None:
             r.entered_by_id = getattr(user, 'id', None)
 
+        # Snapshot the resolved reference range so reports keep the
+        # range that applied at entry time even if test settings or
+        # patient demographics change later. Resolved LIVE (no item
+        # snapshot) — this write IS the snapshot.
+        try:
+            from modules.tests.ranges import range_meta_for_order as _rmo
+            _meta = _rmo(getattr(oi, 'test', None),
+                         getattr(oi, 'order', None)) or {}
+            r.reference_range = _meta.get('display') or _meta.get('text') or None
+            r.ref_min = _meta.get('min')
+            r.ref_max = _meta.get('max')
+        except Exception:
+            pass
+
     if item.has_children:
         any_saved = False
         for child in item.children:

@@ -479,7 +479,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {% set _open = (_first_fmt not in ('pcr','pcr_quant','molecular')) if loop.first else (((loop.previtem.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) or _fmt not in ('pcr','pcr_quant','molecular')) %}
         {% set _is_pcr = _fmt in ('pcr','pcr_quant','molecular') %}
         {% set _is_qual_panel = (not _is_pcr) and item.has_children and is_qualitative_panel(item, order) %}
-        {% set _gp = (result_graph(item.test, item.result_value, order) if (not _is_pcr and not item.has_children) else none) %}
+        {% set _gp = (result_graph(item.test, item.result_value, order, item) if (not _is_pcr and not item.has_children) else none) %}
         {% set _outer_idx = loop.index0 %}
         {% set _scan = namespace(found=false) %}
         {% if cat_obj %}
@@ -579,7 +579,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               {% else %}
               <tr class="child">
                 <td class="test-name">{{ child.test.name }}</td>
-                <td class="range">{{ rng(child.test, order) or '—' }}</td>
+                <td class="range">{{ rng(child.test, order, child) or '—' }}</td>
                 <td class="unit">{{ child.test.unit or '—' }}</td>
                 <td class="result-val">
                   {% if child.result_value %}{{ child.result_value }}{% else %}—{% endif %}
@@ -611,7 +611,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
           {% else %}
           <tr>
             <td class="test-name">{{ item.test.name }}</td>
-            <td class="range">{{ rng(item.test, order) or '—' }}</td>
+            <td class="range">{{ rng(item.test, order, item) or '—' }}</td>
             <td class="unit">{{ item.test.unit or '—' }}</td>
             <td class="result-val">
               {% if item.result_value %}{{ item.result_value }}{% else %}—{% endif %}

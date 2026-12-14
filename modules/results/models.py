@@ -15,6 +15,11 @@ class Result(db.Model):
     value = db.Column(db.String(255), nullable=True)
     notes = db.Column(db.Text, nullable=True)
 
+    # ---------- Resolved reference-range snapshot (at entry time) ----------
+    reference_range = db.Column(db.String(200), nullable=True)
+    ref_min         = db.Column(db.Float, nullable=True)
+    ref_max         = db.Column(db.Float, nullable=True)
+
     # ---------- PCR-style extended fields (ADAM layout) ----------
     specimen           = db.Column(db.String(120), nullable=True)
     result_type        = db.Column(db.String(40),  nullable=True)

@@ -71,18 +71,18 @@ def create_app(config_name=None):
         return stripped or '-'
 
     @app.template_global()
-    def rng(test, order):
+    def rng(test, order, item=None):
         try:
-            raw = _rrfo(test, order)
+            raw = _rrfo(test, order, item)
         except Exception:
             return '-'
         return _clean_range(raw)
 
     @app.template_global()
-    def rng_meta(test, order):
+    def rng_meta(test, order, item=None):
         try:
             from modules.tests.ranges import range_meta_for_order
-            return range_meta_for_order(test, order)
+            return range_meta_for_order(test, order, item)
         except Exception:
             return {'min': None, 'max': None, 'unit': '', 'text': '',
                     'display': '', 'normal': ''}
@@ -150,7 +150,7 @@ def create_app(config_name=None):
                     getattr(child, 'result_value', None)):
                 continue
             try:
-                range_text = _clean_range(_rrfo(test, order))
+                range_text = _clean_range(_rrfo(test, order, child))
             except Exception:
                 range_text = '-'
             if (_emptyish_report_value(getattr(test, 'unit', None))
@@ -170,20 +170,20 @@ def create_app(config_name=None):
 
     # ===== Graphical result block (clinical-chemistry style) =====
     @app.template_global()
-    def result_graph(test, value, order):
+    def result_graph(test, value, order, item=None):
         """Params dict for the graphical result block, or None."""
         try:
             from modules.reports.graph import graph_params
-            return graph_params(test, value, order)
+            return graph_params(test, value, order, item)
         except Exception:
             return None
 
     # ===== Phase 4: critical-aware flag helper =====
     from modules.tests.ranges import evaluate_for_order as _efo
     @app.template_global()
-    def eval_test(test, value, order):
+    def eval_test(test, value, order, item=None):
         """Return (flag, is_critical). flag: 'normal'|'abnormal'|'unknown'"""
-        return _efo(test, value, order)
+        return _efo(test, value, order, item)
     app.config.from_object(config_map[config_name])
 
     # ---------- Logging ----------

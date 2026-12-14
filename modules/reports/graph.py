@@ -69,7 +69,7 @@ def _nice_step(raw):
     return 10 * base
 
 
-def graph_params(test, value, order):
+def graph_params(test, value, order, item=None):
     """Return a dict describing the graphical block, or None when the
     test is not graph-enabled or lacks a numeric result + reference range."""
     if test is None or not getattr(test, 'show_result_graph', False):
@@ -80,7 +80,7 @@ def graph_params(test, value, order):
         return None
 
     try:
-        meta = range_meta_for_order(test, order) or {}
+        meta = range_meta_for_order(test, order, item) or {}
     except Exception:
         meta = {}
     ref_lo = meta.get('min')
