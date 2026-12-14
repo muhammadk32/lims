@@ -168,6 +168,16 @@ def create_app(config_name=None):
         except Exception:
             return ''
 
+    # ===== Graphical result block (clinical-chemistry style) =====
+    @app.template_global()
+    def result_graph(test, value, order):
+        """Params dict for the graphical result block, or None."""
+        try:
+            from modules.reports.graph import graph_params
+            return graph_params(test, value, order)
+        except Exception:
+            return None
+
     # ===== Phase 4: critical-aware flag helper =====
     from modules.tests.ranges import evaluate_for_order as _efo
     @app.template_global()

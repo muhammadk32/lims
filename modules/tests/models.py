@@ -80,6 +80,11 @@ class Test(BaseModel):
     methodology_note = db.Column(db.Text, nullable=True)
     interpretation_note = db.Column(db.Text, nullable=True)
 
+    # Graphical (clinical-chemistry style) result block on reports.
+    show_result_graph = db.Column(db.Boolean, default=False, nullable=False)
+    clinical_description = db.Column(db.Text, nullable=True)
+    reference_note = db.Column(db.Text, nullable=True)
+
     turnaround_hours = db.Column(db.Integer, default=24)
     sample_type = db.Column(db.String(120), nullable=True)  # e.g. EDTA whole blood
 

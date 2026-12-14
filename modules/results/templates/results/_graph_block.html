@@ -1,0 +1,19 @@
+{# Graphical result block — expects `gp` (dict from result_graph()) #}
+<div class="rep-graph">
+  <div class="rg-left">
+    <div class="rg-name">{{ gp.name }}</div>
+    {% if gp.desc %}<div class="rg-desc">{{ gp.desc }}</div>{% endif %}
+    {% if gp.refnote %}<div class="rg-ref">{{ gp.refnote }}</div>{% endif %}
+  </div>
+  <div class="rg-center">
+    {{ gp.svg }}
+    <div class="rg-meta">{{ gp.order_code }}{% if gp.report_date %} &nbsp;&middot;&nbsp; {{ gp.report_date }}{% endif %}</div>
+    <div class="rg-legend">
+      {% for l in gp.legend %}<span class="rg-range">{{ l.label }}</span>{% if not loop.last %}<span class="rg-sep">|</span>{% endif %}{% endfor %}
+    </div>
+  </div>
+  <div class="rg-right">
+    <div class="rg-value" style="color:{{ gp.status_color }}">{{ gp.value_text }}{% if gp.unit %}<span class="rg-unit">{{ gp.unit }}</span>{% endif %}</div>
+    <div class="rg-status {{ gp.status }}" style="color:{{ gp.status_color }}">{{ gp.status_label }}</div>
+  </div>
+</div>

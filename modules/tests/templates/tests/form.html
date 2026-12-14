@@ -137,6 +137,24 @@
         </div>
       </section>
 
+      <section class="tf-section">
+        <h2>Graphical Result</h2>
+        <label class="tf-check">
+          <input type="checkbox" name="show_result_graph" id="show_result_graph"
+            {% if form and form.get('show_result_graph') %}checked{% elif test and test.show_result_graph %}checked{% endif %}>
+          <span>
+            <strong>Show Graphical Result on Report</strong>
+            <small>Render this test as a clinical-chemistry style graph block (range chart + result callout) instead of a table row.</small>
+          </span>
+        </label>
+        <div class="tf-grid mt-2" id="graphFields">
+          <div class="tf-field tf-span-2"><label>Clinical Description</label>
+            <textarea name="clinical_description" rows="2" placeholder="e.g. Plasma Glucose (Fasting) — used to screen for diabetes mellitus.">{{ form.get('clinical_description') if form else (test.clinical_description if test else '') }}</textarea></div>
+          <div class="tf-field tf-span-2"><label>Reference / Note</label>
+            <textarea name="reference_note" rows="2" placeholder="e.g. Reference: 70 - 100 mg/dL. Correlate with clinical findings.">{{ form.get('reference_note') if form else (test.reference_note if test else '') }}</textarea></div>
+        </div>
+      </section>
+
       <section class="tf-section tf-section-out">
         <label class="tf-check">
           <input type="checkbox" name="is_outsourced" id="is_outsourced"
@@ -194,6 +212,13 @@
       function sync(){ wrap.style.display = cb.checked ? '' : 'none'; }
       cb.addEventListener('change', sync);
       sync();
+    }
+    var gcb = document.getElementById('show_result_graph');
+    var gql = document.getElementById('graphFields');
+    if(gcb && gql){
+      function gsync(){ gql.style.display = gcb.checked ? '' : 'none'; }
+      gcb.addEventListener('change', gsync);
+      gsync();
     }
   })();
 

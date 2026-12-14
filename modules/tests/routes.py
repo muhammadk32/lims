@@ -531,6 +531,9 @@ def new_test():
             methodology_note=sanitize_footnote_html(request.form.get('methodology_note', '')) or None,
             interpretation_note=sanitize_footnote_html(request.form.get('interpretation_note', '')) or None,
             turnaround_hours=request.form.get('turnaround_hours', type=int) or 24,
+            show_result_graph=bool(request.form.get('show_result_graph')),
+            clinical_description=request.form.get('clinical_description', '').strip() or None,
+            reference_note=request.form.get('reference_note', '').strip() or None,
             is_outsourced=bool(request.form.get('is_outsourced')),
             is_panel=is_panel,
             max_discount_percent=(
@@ -604,6 +607,9 @@ def edit_test(test_id):
         test.methodology_note = sanitize_footnote_html(request.form.get('methodology_note', '')) or None
         test.interpretation_note = sanitize_footnote_html(request.form.get('interpretation_note', '')) or None
         test.turnaround_hours = request.form.get('turnaround_hours', type=int) or 24
+        test.show_result_graph = bool(request.form.get('show_result_graph'))
+        test.clinical_description = request.form.get('clinical_description', '').strip() or None
+        test.reference_note = request.form.get('reference_note', '').strip() or None
         test.sample_type = request.form.get('sample_type', '').strip() or None
         test.is_outsourced = bool(request.form.get('is_outsourced'))
         test.max_discount_percent = (

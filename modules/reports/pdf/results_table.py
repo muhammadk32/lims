@@ -901,14 +901,62 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 _append_span_row(_fc, rep_panel, nprev_p, _panel_qual)
         else:
             flag, _crit = _efo(item.test, item.result_value, order)
-            if flag == 'abnormal':
-                abnormal_rows.append(row_idx)
-                if _crit:
-                    critical_rows.append(row_idx)
 
             is_pcr = (item.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
             is_culture = (item.test.result_format or '').lower() in ('culture', 'culture_sensitivity')
             is_histopath = (item.test.result_format or '').lower() in ('histopath', 'histopathology', 'histo')
+
+            # Graphical result block (clinical-chemistry style) — replaces
+            # the standard table row for tests with show_result_graph=ON.
+            _gp = None
+            if getattr(item.test, 'show_result_graph', False):
+                try:
+                    from modules.reports.graph import graph_params as _gparams
+                    _gp = _gparams(item.test, item.result_value, order)
+                except Exception:
+                    _gp = None
+            if _gp is not None:
+                rep_item = 1 if _item_has_rep(item) else 0
+                nprev_i, dates_i = _prev_info_for(item)
+                _last_qual = False
+                _last_rep = rep_item
+                _last_nprev = nprev_i
+                _active_has_rows = True
+                # Spacing row between different tests
+                if _last_test_id is not None and _last_test_id != item.test.id:
+                    _sep = [Paragraph('', cell_style)] * (4 + nprev_i + rep_item)
+                    data.append(_sep)
+                    _data_rep.append((rep_item, nprev_i))
+                    _sep_rows.append(row_idx)
+                    row_idx += 1
+                _last_test_id = item.test.id
+                # Department heading row — first row of this section's chunk
+                if _need_sec_head:
+                    _hn = 4 + nprev_i + rep_item
+                    data.append([Paragraph(_item_sec, dept_head_style)] +
+                                [Paragraph('', cell_style)] * (_hn - 1))
+                    _data_rep.append((rep_item, nprev_i))
+                    _section_header_rows.append(row_idx)
+                    row_idx += 1
+                    _last_sec_head = _item_sec
+                from modules.reports.pdf.result_graph import graph_block_flowable
+                _ncols = 4 + nprev_i + rep_item
+                _gf = graph_block_flowable(_gp, order,
+                                           (content_width or (170 * mm)) - 14)
+                _append_span_row(
+                    [_gf] + [Paragraph('', cell_style)] * (_ncols - 1),
+                    rep_item, nprev_i)
+                _onotes = _notes_map.get(item.id)
+                if _onotes:
+                    data.append(_remarks_row(_onotes, _ncols))
+                    _data_rep.append((rep_item, nprev_i))
+                    _qual_span_rows.add(row_idx)
+                    row_idx += 1
+                _fc = _footnote_cells(item.test, _ncols)
+                if _fc:
+                    _append_span_row(_fc, rep_item, nprev_i)
+                _collect_note(notes_flowables, item.test, order)
+                continue
 
             if is_culture:
                 _collect_culture(notes_flowables, item, order)
@@ -995,6 +1043,12 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     row.append(Paragraph(str(_repeat_map.get(item.id) or '-'), cell_ctr))
                 data.append(row)
                 _data_rep.append((rep_item, nprev_i))
+                # Flag the result row itself — header/banner/colhdr rows
+                # were appended above and must not inherit the tint.
+                if flag == 'abnormal':
+                    abnormal_rows.append(row_idx)
+                    if _crit:
+                        critical_rows.append(row_idx)
                 row_idx += 1
 
                 # Overall test remarks row under the standalone result
@@ -1085,7 +1139,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                     if start_idx <= _r < sep_idx:
                         local_r = _r - start_idx
                         zebra_cmds.extend([
-                            ('BACKGROUND', (0, local_r), (-1, local_r), colors.white),
+                            ('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#f8d7da')),
                             ('SPAN', (0, local_r), (-1, local_r)),
                             ('LINEABOVE', (0, local_r), (-1, local_r), 1.0, colors.HexColor('#adb5bd')),
                             ('LINEBELOW', (0, local_r), (-1, local_r), 0.8, colors.HexColor('#adb5bd')),
@@ -1183,7 +1237,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 if start_idx <= _r:
                     local_r = _r - start_idx
                     zebra_cmds.extend([
-                        ('BACKGROUND', (0, local_r), (-1, local_r), colors.white),
+                        ('BACKGROUND', (0, local_r), (-1, local_r), colors.HexColor('#f8d7da')),
                         ('SPAN', (0, local_r), (-1, local_r)),
                         ('LINEABOVE', (0, local_r), (-1, local_r), 1.0, colors.HexColor('#adb5bd')),
                         ('LINEBELOW', (0, local_r), (-1, local_r), 0.8, colors.HexColor('#adb5bd')),
@@ -1293,7 +1347,7 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
         # Thick separator ABOVE section header (marks boundary of previous test)
         style.append(('LINEABOVE', (0, _r), (-1, _r), 1.0, colors.HexColor('#adb5bd')))
         style.append(('LINEBELOW', (0, _r), (-1, _r), 0.8, colors.HexColor('#adb5bd')))
-        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.white))
+        style.append(('BACKGROUND', (0, _r), (-1, _r), colors.HexColor('#f8d7da')))
         style.append(('SPAN', (0, _r), (-1, _r)))
 
     for _r in _qual_span_rows:

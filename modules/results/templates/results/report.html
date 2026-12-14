@@ -114,6 +114,11 @@ table.rep-table tr.child td.test-name {
   padding-left: 20px;
   font-weight: 700;
 }
+table.rep-table tr.rep-name-row td {
+  background: #f8d7da;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
 table.rep-table tr.child-heading td {
   background: #dbeafe;
   font-weight: 700;
@@ -164,23 +169,24 @@ tr.dept-note-row td {
 
 /* ---------- Signature panel ---------- */
 .rep-signatures {
-  margin-top: 14mm;
+  margin-top: 10px;
 }
-.rep-disclaimer {
-  text-align: center;
-  font-size: 9.7pt;
-  font-weight: 700;
-  color: #000;
-  margin-bottom: 1.8mm;
+.rep-provision {
+  margin: 10px 0 0;
+  color: #800000;
+  font-size: 8.5pt;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: justify;
+  text-justify: inter-word;
 }
-.rep-verified-band {
-  background: #ced4da;
-  text-align: center;
-  font-size: 7.8pt;
+.rep-divider {
+  border-top: 1px solid #D1D5DB;
+  margin: 7px 0 8px;
+}
+.rep-provision .prov-label {
   font-weight: 700;
-  color: #212529;
-  padding: 1mm 0;
-  margin: 0 0 3.5mm;
+  text-decoration: underline;
 }
 .rep-sig-grid {
   display: grid;
@@ -208,6 +214,42 @@ tr.dept-note-row td {
   color: #000;
   font-size: 7.1pt;
   margin-top: 2.5mm;
+}
+
+/* ---------- Graphical result block ---------- */
+.rep-graph {
+  display: flex;
+  gap: 14px;
+  border-top: 1px solid #D1D5DB;
+  border-bottom: 1px solid #D1D5DB;
+  padding: 10px 6px;
+  margin: 6px 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.rg-left  { flex: 0 0 38%; min-width: 0; }
+.rg-center{ flex: 0 0 40%; min-width: 0; }
+.rg-right { flex: 0 0 22%; min-width: 0; text-align: right; }
+.rg-name { font-weight: 800; font-size: 10pt; color: #212529; margin-bottom: 4px; }
+.rg-desc { font-size: 8pt; color: #4B5563; line-height: 1.4; }
+.rg-ref  { font-size: 8pt; color: #374151; margin-top: 6px; font-weight: 600; }
+.rg-chart { width: 100%; height: auto; display: block; }
+.rg-chart * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.rg-meta { text-align: center; font-size: 8pt; color: #374151; margin-top: 4px; font-weight: 600; }
+.rg-legend {
+  display: flex; flex-wrap: nowrap; gap: 3px 10px; justify-content: center;
+  align-items: center;
+  margin-top: 3px; font-size: 10px; color: #374151;
+}
+.rg-range { white-space: nowrap; font-weight: 700; color: #1E3A8A; }
+.rg-sep { color: #9CA3AF; }
+.rg-value { font-size: 36px; font-weight: 800; line-height: 1.05; color: #000; }
+.rg-unit  { font-size: 13px; font-weight: 700; margin-left: 4px; }
+.rg-status { font-size: 12px; font-weight: 700; margin-top: 6px; color: #000; }
+.rg-status.high, .rg-status.low {
+  border: 1.5px solid #000;
+  padding: 1px 8px;
+  display: inline-block;
 }
 
 /* ---------- Footer ---------- */
@@ -437,6 +479,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {% set _open = (_first_fmt not in ('pcr','pcr_quant','molecular')) if loop.first else (((loop.previtem.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) or _fmt not in ('pcr','pcr_quant','molecular')) %}
         {% set _is_pcr = _fmt in ('pcr','pcr_quant','molecular') %}
         {% set _is_qual_panel = (not _is_pcr) and item.has_children and is_qualitative_panel(item, order) %}
+        {% set _gp = (result_graph(item.test, item.result_value, order) if (not _is_pcr and not item.has_children) else none) %}
         {% set _outer_idx = loop.index0 %}
         {% set _scan = namespace(found=false) %}
         {% if cat_obj %}
@@ -455,7 +498,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               <th style="width: 62%;">Test</th>
               <th style="width: 38%;">Result</th>
             </tr></thead><tbody>
-        {% elif not _is_pcr and not ns.std_table_open %}
+        {% elif not _is_pcr and not _gp and not ns.std_table_open %}
           <table class="rep-table">
             <thead>
               <tr>
@@ -473,7 +516,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {# MODE A / C: show report_name band #}
         {% if _open and not is_single_pcr and (ns.std_table_open or _is_qual_panel) and rn and mode in ('A','C') and rn != ns.last_report %}
           <tr class="rep-name-row">
-            <td colspan="{{ 2 if _is_qual_panel else (5 if nsr.v else 4) }}" style="background:#e2e8f0; font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:6px 8px; border:1px solid #adb5bd;">{{ rn }}</td>
+            <td colspan="{{ 2 if _is_qual_panel else (5 if nsr.v else 4) }}" style="font-weight:800; font-size:10pt; text-transform:uppercase; letter-spacing:0.05em; padding:5px 10px; border-top:1px solid #D1D5DB; border-bottom:1px solid #D1D5DB; color:#111827; text-align:center;">{{ rn }}</td>
           </tr>
           {% set ns.last_report = rn %}
         {% endif %}
@@ -556,6 +599,16 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
             {% if _show_dept_note %}{{ dept_note_row(cat_obj, 5 if nsr.v else 4) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
           {% endif %}
         {% else %}
+          {% if _gp %}
+            {% if ns.std_table_open %}</tbody></table>{% set ns.std_table_open = false %}{% endif %}
+            {% set gp = _gp %}
+            {% include 'results/_graph_block.html' %}
+            {% if item.result and item.result.notes %}
+            <div class="report-footnote"><strong>Remarks:</strong> {{ item.result.notes }}</div>
+            {% endif %}
+            {{ footnote_div(item.test) }}
+            {% if _show_dept_note %}{{ dept_note_div(cat_obj) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
+          {% else %}
           <tr>
             <td class="test-name">{{ item.test.name }}</td>
             <td class="range">{{ rng(item.test, order) or '—' }}</td>
@@ -573,6 +626,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
           {% endif %}
           {{ footnote_row(item.test, 5 if nsr.v else 4) }}
           {% if _show_dept_note %}{{ dept_note_row(cat_obj, 5 if nsr.v else 4) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
+          {% endif %}
         {% endif %}
       {% endfor %}
     {% if ns.std_table_open %}
