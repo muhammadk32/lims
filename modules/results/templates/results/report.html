@@ -110,6 +110,17 @@ table.rep-table tr.panel-title td {
   font-size: 9.5pt;
   color: #14532d;
 }
+.rep-panel-banner {
+  background: #f1f3f5;
+  font-weight: 700;
+  font-size: 9.5pt;
+  color: #14532d;
+  padding: 5px 10px;
+  margin: 6px 0 2px;
+  border: 1px solid #dee2e6;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
 table.rep-table tr.child td.test-name {
   padding-left: 20px;
   font-weight: 700;
@@ -148,6 +159,7 @@ tr.dept-note-row td {
 .fn-block { margin: 2px 0 5px; }
 .fn-block strong { color: #212529; }
 .fn-text { white-space: pre-wrap; tab-size: 8; }
+.fn-text, .fn-text * { text-align: left !important; }
 .fn-text b, .fn-text strong { font-weight: 700; }
 .fn-text i, .fn-text em { font-style: italic; }
 .fn-text u, .fn-text ins { text-decoration: underline; }
@@ -233,6 +245,9 @@ tr.dept-note-row td {
 .rg-name { font-weight: 800; font-size: 10pt; color: #212529; margin-bottom: 4px; }
 .rg-desc { font-size: 8pt; color: #4B5563; line-height: 1.4; }
 .rg-ref  { font-size: 8pt; color: #374151; margin-top: 6px; font-weight: 600; }
+.rg-ranges { margin-top: 6px; }
+.rg-rline { font-size: 8pt; color: #374151; line-height: 1.55; }
+.rg-rline::before { content: '• '; color: #6B7280; }
 .rg-chart { width: 100%; height: auto; display: block; }
 .rg-chart * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .rg-meta { text-align: center; font-size: 8pt; color: #374151; margin-top: 4px; font-weight: 600; }
@@ -410,17 +425,9 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% include 'results/_patient_box.html' %}
 
   {% macro footnote_blocks(test) %}
-    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
-      {% if test.interpretation_note %}
-      <div class="fn-block"><strong>Interpretation:</strong><div class="fn-text">{{ test.interpretation_note | footnote_html }}</div></div>
-      {% endif %}
-      {% if test.methodology_note %}
-      <div class="fn-block"><strong>Methodology:</strong><div class="fn-text">{{ test.methodology_note | footnote_html }}</div></div>
-      {% endif %}
-      {% if test.default_remarks %}
-      <div class="fn-block"><strong>Default Remarks:</strong><div class="fn-text">{{ test.default_remarks | footnote_html }}</div></div>
-      {% endif %}
-    {% endif %}
+    {% for label, html in footnote_sections(test) %}
+    <div class="fn-block"><strong>{{ label }}:</strong><div class="fn-text">{{ html }}</div></div>
+    {% endfor %}
   {% endmacro %}
 
   {% macro dept_note_block(cat) %}
@@ -430,7 +437,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% endmacro %}
 
   {% macro footnote_row(test, colspan) %}
-    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
+    {% if test and footnote_sections(test) %}
     <tr class="footnote-row"><td colspan="{{ colspan }}">{{ footnote_blocks(test) }}</td></tr>
     {% endif %}
   {% endmacro %}
@@ -442,7 +449,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
   {% endmacro %}
 
   {% macro footnote_div(test) %}
-    {% if test and (test.default_remarks or test.methodology_note or test.interpretation_note) %}
+    {% if test and footnote_sections(test) %}
     <div class="report-footnote">{{ footnote_blocks(test) }}</div>
     {% endif %}
   {% endmacro %}
@@ -479,7 +486,23 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
         {% set _open = (_first_fmt not in ('pcr','pcr_quant','molecular')) if loop.first else (((loop.previtem.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) or _fmt not in ('pcr','pcr_quant','molecular')) %}
         {% set _is_pcr = _fmt in ('pcr','pcr_quant','molecular') %}
         {% set _is_qual_panel = (not _is_pcr) and item.has_children and is_qualitative_panel(item, order) %}
-        {% set _gp = (result_graph(item.test, item.result_value, order, item) if (not _is_pcr and not item.has_children) else none) %}
+        {% set _gp = (result_graph(item.test, item.result_value, order, item, trends.get((item.test.name or '')|lower)) if (not _is_pcr and not item.has_children) else none) %}
+        {# All-graph panel: every printable child renders as a graph block, #}
+        {# so the grey column-header table is skipped entirely. #}
+        {% set _ag = namespace(v=false) %}
+        {% if item.has_children and not _is_qual_panel %}
+          {% set _agscan = namespace(total=0, graphs=0, headings=0) %}
+          {% for child in item.children %}
+            {% if (child.test.result_format or '')|lower == 'heading' %}
+              {% set _agscan.headings = _agscan.headings + 1 %}
+            {% else %}
+              {% set _agscan.total = _agscan.total + 1 %}
+              {% set _tc = (result_graph(child.test, child.result_value, order, child, trends.get((child.test.name or '')|lower)) if ((child.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) else none) %}
+              {% if _tc %}{% set _agscan.graphs = _agscan.graphs + 1 %}{% endif %}
+            {% endif %}
+          {% endfor %}
+          {% set _ag.v = (_agscan.total > 0 and _agscan.graphs == _agscan.total and _agscan.headings == 0) %}
+        {% endif %}
         {% set _outer_idx = loop.index0 %}
         {% set _scan = namespace(found=false) %}
         {% if cat_obj %}
@@ -498,7 +521,7 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
               <th style="width: 62%;">Test</th>
               <th style="width: 38%;">Result</th>
             </tr></thead><tbody>
-        {% elif not _is_pcr and not _gp and not ns.std_table_open %}
+        {% elif not _is_pcr and not _gp and not _ag.v and not ns.std_table_open %}
           <table class="rep-table">
             <thead>
               <tr>
@@ -568,15 +591,53 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
             {% if _show_dept_note %}{{ dept_note_row(cat_obj, 2) }}{% set ns.dept_done = ns.dept_done + [cat_obj.id] %}{% endif %}
             </tbody></table>
           {% else %}
+            {% if _ag.v %}
+            <div class="rep-panel-banner">{{ item.test.name }}</div>
+            {% else %}
             <tr class="panel-title">
               <td colspan="{{ 5 if nsr.v else 4 }}">{{ item.test.name }}</td>
             </tr>
+            {% endif %}
             {% for child in item.children %}
               {% if (child.test.result_format or '')|lower == 'heading' %}
               <tr class="child-heading">
                 <td colspan="{{ 5 if nsr.v else 4 }}">{{ child.test.name }}</td>
               </tr>
               {% else %}
+                {% set _cidx = loop.index0 %}
+                {% set _cgp = (result_graph(child.test, child.result_value, order, child, trends.get((child.test.name or '')|lower)) if ((child.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) else none) %}
+                {% if _cgp %}
+                  {% if ns.std_table_open %}</tbody></table>{% set ns.std_table_open = false %}{% endif %}
+                  {% set gp = _cgp %}
+                  {% include 'results/_graph_block.html' %}
+                  {% if child.result_notes %}
+                  <div class="report-footnote"><strong>Remarks:</strong> {{ child.result_notes }}</div>
+                  {% endif %}
+                  {{ footnote_div(child.test) }}
+                  {# Reopen the table only when a later sibling still needs a #}
+                  {# normal row; trailing remarks/footnotes reopen after the loop. #}
+                  {% set _reopen = namespace(v=false) %}
+                  {% for sib in item.children %}
+                    {% if loop.index0 > _cidx %}
+                      {% set _sg = (result_graph(sib.test, sib.result_value, order, sib, trends.get((sib.test.name or '')|lower)) if ((sib.test.result_format or '')|lower not in ('pcr','pcr_quant','molecular')) else none) %}
+                      {% if not _sg %}{% set _reopen.v = true %}{% endif %}
+                    {% endif %}
+                  {% endfor %}
+                  {% if _reopen.v %}
+                  <table class="rep-table">
+                    <thead>
+                      <tr>
+                        <th style="width: 28%;">Test</th>
+                        <th style="width: 24%;">Reference Range</th>
+                        <th style="width: 14%;">Unit</th>
+                        <th style="width: 24%;">Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
+                        {% if nsr.v %}<th style="width: 10%;">Repeat</th>{% endif %}
+                      </tr>
+                    </thead>
+                    <tbody>
+                  {% set ns.std_table_open = true %}
+                  {% endif %}
+                {% else %}
               <tr class="child">
                 <td class="test-name">{{ child.test.name }}</td>
                 <td class="range">{{ rng(child.test, order, child) or '—' }}</td>
@@ -588,8 +649,25 @@ table, thead, tbody, tr, td, th, div, span, p, h1, h2, h3, h4, strong, b, em, i,
                 {% if nsr.v %}<td>{{ child.result.no_of_repeat if child.result and child.result.no_of_repeat else '—' }}</td>{% endif %}
               </tr>
               {{ footnote_row(child.test, 5 if nsr.v else 4) }}
+                {% endif %}
               {% endif %}
             {% endfor %}
+            {# Reopen the std table for trailing remarks/footnotes if the last #}
+            {# child was a graph block (or the panel was all-graph). #}
+            {% if not ns.std_table_open and ((item.result and item.result.notes) or footnote_sections(item.test) or _show_dept_note) %}
+            <table class="rep-table">
+              <thead>
+                <tr>
+                  <th style="width: 28%;">Test</th>
+                  <th style="width: 24%;">Reference Range</th>
+                  <th style="width: 14%;">Unit</th>
+                  <th style="width: 24%;">Result<br><span style="font-size: 0.8em; font-weight: 600;">{{ order.created_at | localtime('%d-%b-%y') if order.created_at else '—' }}</span></th>
+                  {% if nsr.v %}<th style="width: 10%;">Repeat</th>{% endif %}
+                </tr>
+              </thead>
+              <tbody>
+            {% set ns.std_table_open = true %}
+            {% endif %}
             {% if item.result and item.result.notes %}
               <tr class="child">
                 <td colspan="{{ 5 if nsr.v else 4 }}"><span class="notes"><strong>Remarks:</strong> {{ item.result.notes }}</span></td>

@@ -40,8 +40,13 @@ class _ChartFlowable(Flowable):
         gp = self.gp
         w, h = self.width, self.height
 
+        tr = gp.get('trend') or {}
+        tpts = list(tr.get('points') or [])
+        tdates = list(tr.get('dates') or [])
+        has_trend = bool(tpts)
+
         x0, x1 = 30.0, w - 4.0
-        bot, top = 8.0, h - 6.0
+        bot, top = (16.0 if has_trend else 8.0), h - 6.0
         pw, ph = x1 - x0, top - bot
 
         def y_of(f):
@@ -86,13 +91,48 @@ class _ChartFlowable(Flowable):
                 ly = ry + 7 if ry + 11 <= top else ry - 7
             c.drawRightString(x1 - 3, ly, rlabel)
 
+        # longitudinal trend — polyline + markers across the X axis
+        coords = []
+        if has_trend:
+            n = len(tpts)
+
+            def x_of(i):
+                return x0 + (i * pw / (n - 1) if n > 1 else pw / 2)
+
+            def yv(v):
+                return y_of(max(0.0, min(1.0, _frac(v, gp))))
+
+            coords = [(x_of(i), yv(v)) for i, v in enumerate(tpts)]
+            if n > 1:
+                c.setStrokeColor(colors.HexColor('#1E3A8A'))
+                c.setLineWidth(1.3)
+                for i in range(n - 1):
+                    c.line(coords[i][0], coords[i][1],
+                           coords[i + 1][0], coords[i + 1][1])
+            for i, (px, py) in enumerate(coords):
+                if i == n - 1:
+                    c.setFillColor(colors.HexColor('#1E3A8A'))
+                    c.circle(px, py, 2.4, stroke=0, fill=1)
+                else:
+                    c.setFillColor(colors.white)
+                    c.setStrokeColor(colors.HexColor('#1E3A8A'))
+                    c.setLineWidth(0.9)
+                    c.circle(px, py, 1.9, stroke=1, fill=1)
+            # x-axis date labels beneath each point
+            c.setFont('Helvetica', 5.6)
+            c.setFillColor(_GRAY_TEXT)
+            for i, (px, _py) in enumerate(coords):
+                if i < len(tdates) and tdates[i]:
+                    c.drawCentredString(px, bot - 9, str(tdates[i]))
+
         # patient result — solid bold black line + centered white pill
         ry = y_of(gp['badge_frac'])
         c.setStrokeColor(colors.black)
         c.setLineWidth(1.6)
         c.line(x0, ry, x1, ry)
         pill_w, pill_h = 34.0, 11.0
-        pcx = (x0 + x1) / 2
+        pcx = coords[-1][0] if coords else (x0 + x1) / 2
+        pcx = max(x0 + pill_w / 2 + 2, min(x1 - pill_w / 2 - 2, pcx))
         c.setFillColor(colors.white)
         c.setStrokeColor(colors.black)
         c.setLineWidth(1.0)
@@ -129,12 +169,17 @@ def graph_block_flowable(gp, order, width):
     stat_st = ParagraphStyle('GStat', fontName='Helvetica-Bold', fontSize=10,
                              leading=12, alignment=2, textColor=colors.black)
 
-    # ---- left: name / clinical description / reference note ----
+    rline_st = ParagraphStyle('GRLine', fontName='Helvetica', fontSize=7.2,
+                              leading=9, textColor=_GRAY_TEXT)
+
+    # ---- left: name / clinical description / reference note / ranges ----
     left = [Paragraph(_esc(gp['name']), name_st)]
     if gp['desc']:
         left.append(Paragraph(_nl(gp['desc']), desc_st))
     if gp['refnote']:
         left.append(Paragraph(_nl(gp['refnote']), ref_st))
+    for rl in (gp.get('range_lines') or []):
+        left.append(Paragraph(_esc(rl), rline_st))
 
     # ---- center: chart + order/date meta + range legend ----
     meta_txt = gp['order_code'] or ''

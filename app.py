@@ -170,13 +170,30 @@ def create_app(config_name=None):
 
     # ===== Graphical result block (clinical-chemistry style) =====
     @app.template_global()
-    def result_graph(test, value, order, item=None):
+    def result_graph(test, value, order, item=None, trend=None):
         """Params dict for the graphical result block, or None."""
         try:
             from modules.reports.graph import graph_params
-            return graph_params(test, value, order, item)
+            return graph_params(test, value, order, item, trend)
         except Exception:
             return None
+
+    # ===== Report footnote sections (Interpretation/Methodology/Remarks) =====
+    @app.template_global()
+    def footnote_sections(test):
+        """[(label, Markup_html)] for footnote fields that contain real
+        text — empty rich-text blobs render nothing at all."""
+        from markupsafe import Markup
+        from core.footnote_html import footnote_has_text, footnote_to_display_html
+        out = []
+        for attr, label in (('interpretation_note', 'Interpretation'),
+                            ('methodology_note', 'Methodology'),
+                            ('default_remarks', 'Default Remarks')):
+            raw = getattr(test, attr, None)
+            if not footnote_has_text(raw):
+                continue
+            out.append((label, Markup(footnote_to_display_html(raw))))
+        return out
 
     # ===== Phase 4: critical-aware flag helper =====
     from modules.tests.ranges import evaluate_for_order as _efo

@@ -33,6 +33,15 @@ def range_bounds(range_text):
         return (None, None)
 
 
+def _point_label(d):
+    """Short axis label for a trend point's date."""
+    try:
+        return d.strftime('%d-%b-%y')
+    except Exception:
+        s = str(d or '')
+        return s[:10] if s else ''
+
+
 def trend_for(test, order, result_value, previous_map):
     """Build a normalized trend dict for one test, or None if not numeric."""
     if test is None:
@@ -46,12 +55,16 @@ def trend_for(test, order, result_value, previous_map):
 
     # previous_map is newest-first -> reverse to chronological, then append current
     vals = []
-    for _d, v in reversed(priors):
+    dates = []
+    for d, v in reversed(priors):
         nv = numeric_value(v)
         if nv is not None:
             vals.append(nv)
+            dates.append(_point_label(d))
     vals.append(current)
+    dates.append(_point_label(getattr(order, 'created_at', None)))
     vals = vals[-4:]
+    dates = dates[-4:]
 
     lo = hi = None
     try:
@@ -69,6 +82,7 @@ def trend_for(test, order, result_value, previous_map):
 
     return {
         'points': vals,
+        'dates': dates,
         'lo': lo,
         'hi': hi,
         'vmin': vmin,

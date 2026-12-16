@@ -4,13 +4,20 @@
     <div class="rg-name">{{ gp.name }}</div>
     {% if gp.desc %}<div class="rg-desc">{{ gp.desc }}</div>{% endif %}
     {% if gp.refnote %}<div class="rg-ref">{{ gp.refnote }}</div>{% endif %}
+    {% if gp.range_lines %}
+    <div class="rg-ranges">
+      {% for rl in gp.range_lines %}<div class="rg-rline">{{ rl }}</div>{% endfor %}
+    </div>
+    {% endif %}
   </div>
   <div class="rg-center">
     {{ gp.svg }}
     <div class="rg-meta">{{ gp.order_code }}{% if gp.report_date %} &nbsp;&middot;&nbsp; {{ gp.report_date }}{% endif %}</div>
+    {% if gp.legend %}
     <div class="rg-legend">
       {% for l in gp.legend %}<span class="rg-range">{{ l.label }}</span>{% if not loop.last %}<span class="rg-sep">|</span>{% endif %}{% endfor %}
     </div>
+    {% endif %}
   </div>
   <div class="rg-right">
     <div class="rg-value" style="color:{{ gp.status_color }}">{{ gp.value_text }}{% if gp.unit %}<span class="rg-unit">{{ gp.unit }}</span>{% endif %}</div>

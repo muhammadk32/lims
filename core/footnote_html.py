@@ -7,7 +7,7 @@ is persisted, so report templates can render it with `|safe`-style filters
 and the PDF builders can convert it to ReportLab mini-HTML.
 """
 import re
-from html import escape
+from html import escape, unescape
 from html.parser import HTMLParser
 
 # Tags the toolbar (and reasonable paste content) may produce.
@@ -145,6 +145,21 @@ def sanitize_footnote_html(text):
     return ''.join(parser.out).strip()
 
 
+_TAG_STRIP_RE = re.compile(r'<[^>]+>')
+
+
+def footnote_has_text(text):
+    """True when the value contains real text — not just tags, <br>s,
+    &nbsp; entities or whitespace (e.g. empty rich-text editor output)."""
+    if text is None:
+        return False
+    s = _TAG_STRIP_RE.sub(' ', str(text))
+    s = unescape(s).strip()
+    if not s or s.lower() in ('none', 'null'):
+        return False
+    return True
+
+
 def footnote_to_display_html(text):
     """HTML safe to drop into a contenteditable/report: sanitized markup,
     or escaped plain text with newlines converted to <br>."""
@@ -153,4 +168,7 @@ def footnote_to_display_html(text):
         return ''
     if contains_html(s):
         return sanitize_footnote_html(s)
+    # Normalize each line so wrapped/plain-text footnotes always start at
+    # the left margin — no indent carried over from the editor.
+    s = '\n'.join(line.strip() for line in s.splitlines())
     return escape(s.replace('\r\n', '\n').replace('\r', '\n')).replace('\n', '<br>')

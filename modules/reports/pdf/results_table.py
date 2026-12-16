@@ -701,6 +701,39 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             _last_nprev = nprev_p
             _active_has_rows = True
 
+            # Pre-compute graphical blocks for graph-enabled children —
+            # reused by the column-header decision and the row loop.
+            _graph_children = {}
+            if not _panel_qual:
+                try:
+                    from modules.reports.graph import graph_params as _gf_params
+                    from modules.reports.trends import trend_for as _g_trend
+                    for _ch in _sorted_children(item):
+                        if getattr(_ch.test, 'is_heading', False):
+                            continue
+                        _cfmt = (_ch.test.result_format or '').lower()
+                        if _cfmt in ('pcr', 'pcr_quant', 'molecular'):
+                            continue
+                        if not getattr(_ch.test, 'show_result_graph', False):
+                            continue
+                        if getattr(_ch, 'result_value', None) in (None, ''):
+                            continue
+                        try:
+                            _ctr = _g_trend(_ch.test, order,
+                                            _ch.result_value, previous_map)
+                            _cg = _gf_params(_ch.test, _ch.result_value,
+                                             order, _ch, _ctr)
+                        except Exception:
+                            _cg = None
+                        if _cg is not None:
+                            _graph_children[_ch.id] = _cg
+                except Exception:
+                    _graph_children = {}
+            _printable_children = [c for c in _sorted_children(item)
+                                   if not getattr(c.test, 'is_heading', False)]
+            _all_graph = bool(_printable_children) and all(
+                c.id in _graph_children for c in _printable_children)
+
             # Insert a gap row before this panel begins (unless it's the very first item)
             if _last_test_id is not None and _last_test_id != item.test.id:
                 _gap = [Paragraph('', cell_style)] * (4 + nprev_p + rep_panel)
@@ -744,14 +777,26 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                 _qual_span_rows.add(_panel_row)
             else:
                 _panel_rows.add(_panel_row)
+                # All-graph panel: no grey header follows the banner, so add
+                # a small gap row for clean top spacing above the first
+                # parameter card.
+                if _all_graph:
+                    _sp = [Paragraph('', cell_style)] * (4 + nprev_p + rep_panel)
+                    data.append(_sp)
+                    _data_rep.append((rep_panel, nprev_p))
+                    row_idx += 1
 
-            # Print column headers right below the panel name
+            # Print column headers right below the panel name — skipped
+            # entirely when every printable child renders as a graph block
+            # (each parameter card carries its own name/chart/result).
             if '_needs_colhdr' in dir() and _needs_colhdr:
                 if _panel_qual:
                     _colhdr = [
                         Paragraph('TEST', col_header_style_left),
                         Paragraph(_res_colhdr(_cur_date_lbl), col_header_style),
                     ]
+                elif _all_graph:
+                    _colhdr = None
                 else:
                     _colhdr = [
                         Paragraph('TEST', col_header_style_left),
@@ -763,12 +808,13 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
                         _colhdr.append(Paragraph(_res_colhdr(fmt_date(_d)), col_header_style))
                     if rep_panel:
                         _colhdr.append(Paragraph('REPEAT', col_header_style))
-                data.append(_colhdr)
-                _data_rep.append((rep_panel, nprev_p))
-                _colhdr_rows.append(row_idx)
-                if _panel_qual:
-                    _qual_rows.add(row_idx)
-                row_idx += 1
+                if _colhdr is not None:
+                    data.append(_colhdr)
+                    _data_rep.append((rep_panel, nprev_p))
+                    _colhdr_rows.append(row_idx)
+                    if _panel_qual:
+                        _qual_rows.add(row_idx)
+                    row_idx += 1
                 _needs_colhdr = False
 
             # Group children by section — keep original order, group headings
@@ -833,6 +879,38 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
 
                     child_is_pcr = (child.test.result_format or '').lower() in ('pcr', 'pcr_quant', 'molecular')
                     _param_pos += 1
+
+                    # Graphical per-parameter block — replaces the normal
+                    # child row (pre-computed in _graph_children above).
+                    _cgp = _graph_children.get(child.id)
+                    if _cgp is not None:
+                        _hn = 4 + nprev_p + rep_panel
+                        from modules.reports.pdf.result_graph import (
+                            graph_block_flowable)
+                        _gf = graph_block_flowable(
+                            _cgp, order,
+                            (content_width or (170 * mm)) - 14)
+                        _append_span_row(
+                            [_gf] + [Paragraph('', cell_style)] * (_hn - 1),
+                            rep_panel, nprev_p, _panel_qual)
+                        _cnotes = (_notes_map.get(child.id)
+                                   or getattr(child, 'result_notes', None))
+                        if _cnotes:
+                            data.append(_remarks_row(_cnotes, _hn))
+                            _data_rep.append((rep_panel, nprev_p))
+                            _qual_span_rows.add(row_idx)
+                            row_idx += 1
+                        _fc = _param_footnote_cells(child.test, _hn)
+                        if _fc:
+                            _append_span_row(_fc, rep_panel, nprev_p, _panel_qual)
+                        _collect_note(notes_flowables, child.test, order)
+                        _child_fmt = (child.test.result_format or '').lower()
+                        if _child_fmt in ('pcr', 'pcr_quant', 'molecular'):
+                            _collect_pcr_details(notes_flowables, child, order)
+                        if _child_fmt in ('culture', 'culture_sensitivity'):
+                            _collect_culture(notes_flowables, child, order)
+                        continue
+
                     _name_cell = Paragraph(child.test.name, panel_test_style)
                     if _panel_qual:
                         row = [
@@ -912,7 +990,11 @@ def _results_table(order, previous_map=None, date_labels=None, items_override=No
             if getattr(item.test, 'show_result_graph', False):
                 try:
                     from modules.reports.graph import graph_params as _gparams
-                    _gp = _gparams(item.test, item.result_value, order, item)
+                    from modules.reports.trends import trend_for as _st_for
+                    _str = _st_for(item.test, order, item.result_value,
+                                   previous_map)
+                    _gp = _gparams(item.test, item.result_value, order,
+                                   item, _str)
                 except Exception:
                     _gp = None
             if _gp is not None:

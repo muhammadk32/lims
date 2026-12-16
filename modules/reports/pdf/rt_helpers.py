@@ -507,12 +507,16 @@ def footnote_blocks_for(test, remarks_label='Default Remarks',
 
     Returns list of (inline_html, align); sections separated by a blank block.
     """
+    from core.footnote_html import footnote_has_text
     out = []
     for attr, label in (
             ('interpretation_note', 'Interpretation'),
             ('methodology_note', 'Methodology'),
             (remarks_attr, remarks_label)):
-        blocks = rich_text_to_blocks(getattr(test, attr, None))
+        raw = getattr(test, attr, None)
+        if not footnote_has_text(raw):
+            continue
+        blocks = rich_text_to_blocks(raw)
         if not blocks:
             continue
         if out:
@@ -533,7 +537,9 @@ def footnote_paragraphs(blocks, base_style):
     cache = {}
     paras = []
     for html, al in blocks:
-        al = al if al in _FN_ALIGN_MAP else 'left'
+        # Report footnotes always render left-aligned — pasted center/
+        # right alignment would make wrapped lines shift inward.
+        al = 'left'
         if al not in cache:
             cache[al] = ParagraphStyle(
                 f'Fn{al.title()}', parent=base_style,
