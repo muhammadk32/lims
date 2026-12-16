@@ -2,7 +2,7 @@
 <html lang="en" data-bs-theme="{{ current_user.theme if current_user.is_authenticated and current_user.theme else 'light' }}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
   {# ---------- CSRF meta tag for AJAX (theme save, etc.) ---------- #}
   <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
@@ -15,6 +15,15 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">   {# ← NEW #}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}" media="print">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_theme.css') }}">
+
+  {# ---------- PWA / mobile install ---------- #}
+  <link rel="manifest" href="{{ url_for('pwa.manifest') }}">
+  <meta name="theme-color" content="{{ branding.primary_color or '#0d6efd' }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="{{ branding.lab_name or 'LabMS' }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/apple-touch-icon.png') }}">
 
   {% if branding.logo_url %}
     <link rel="icon" href="{{ branding.logo_url }}">

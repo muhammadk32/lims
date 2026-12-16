@@ -24,7 +24,9 @@ def register_blueprints(app):
     from modules.test_settings import test_settings_bp
     from modules.form_settings import form_settings_bp
     from modules.analytics import analytics_bp
+    from core.pwa import pwa_bp
 
+    app.register_blueprint(pwa_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(patients_bp)

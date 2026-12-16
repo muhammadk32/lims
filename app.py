@@ -266,4 +266,13 @@ def _dev_bootstrap():
 
 if __name__ == '__main__':
     _dev_bootstrap()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    # Optional HTTPS for mobile/PWA access: set LABMS_SSL_CERT (+ optional
+    # LABMS_SSL_KEY) to a PEM file. See lims_https.bat.
+    ssl_context = None
+    _cert = os.getenv('LABMS_SSL_CERT')
+    _key = os.getenv('LABMS_SSL_KEY')
+    if _cert and _key:
+        ssl_context = (_cert, _key)
+    elif _cert:
+        ssl_context = _cert
+    app.run(host='0.0.0.0', port=5000, debug=True, ssl_context=ssl_context)

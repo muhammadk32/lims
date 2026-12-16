@@ -68,6 +68,34 @@
   function initTopNav() {
     const topnav = document.getElementById('appTopnav');
     const toggleBtn = document.getElementById('topnavToggle');
+    const ribbon = document.getElementById('appRibbon');
+
+    /* ----- Ribbon fallback: the current nav is .ribbon, not .app-topnav.
+       On mobile the hamburger shows/hides the ribbon body (action buttons). */
+    if (!topnav && ribbon && toggleBtn) {
+      toggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        ribbon.classList.toggle('mobile-open');
+        const icon = toggleBtn.querySelector('i');
+        if (icon) {
+          icon.className = ribbon.classList.contains('mobile-open')
+            ? 'bi bi-x-lg'
+            : 'bi bi-list';
+        }
+      });
+      document.addEventListener('click', function (e) {
+        if (window.innerWidth >= 992) return;
+        if (!ribbon.contains(e.target) && e.target !== toggleBtn) {
+          ribbon.classList.remove('mobile-open');
+          const icon = toggleBtn.querySelector('i');
+          if (icon) icon.className = 'bi bi-list';
+        }
+      });
+      window.addEventListener('resize', function () {
+        if (window.innerWidth >= 992) ribbon.classList.remove('mobile-open');
+      });
+      return;
+    }
 
     if (!topnav) return;
 
@@ -273,12 +301,74 @@
   }
 
   /* ========================================================
+     Mobile tables — wrap data tables in .table-responsive so
+     wide grids scroll horizontally on phones instead of
+     breaking the layout. Desktop DOM is untouched: wrappers
+     are added only below 992px and removed above it.
+     ======================================================== */
+  function initMobileTables() {
+    const mql = window.matchMedia('(max-width: 991.98px)');
+
+    function wrapAll() {
+      document.querySelectorAll('table').forEach(function (tbl) {
+        if (tbl.closest('.table-responsive')) return;
+        if (!tbl.querySelector('thead')) return;   // skip layout tables
+        const wrap = document.createElement('div');
+        wrap.className = 'table-responsive';
+        wrap.dataset.labmsWrap = '1';
+        tbl.parentNode.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+      });
+    }
+
+    function unwrapAll() {
+      document.querySelectorAll('.table-responsive[data-labms-wrap]').forEach(function (wrap) {
+        while (wrap.firstChild) wrap.parentNode.insertBefore(wrap.firstChild, wrap);
+        wrap.remove();
+      });
+    }
+
+    function apply() {
+      if (mql.matches) wrapAll(); else unwrapAll();
+    }
+
+    apply();
+    if (mql.addEventListener) mql.addEventListener('change', apply);
+    else if (mql.addListener) mql.addListener(apply);
+
+    // Pages add tables dynamically (AJAX modals, live grids) — re-scan.
+    setInterval(function () {
+      if (mql.matches) wrapAll();
+    }, 1500);
+  }
+
+  /* ========================================================
+     PWA — register the service worker (served at /sw.js)
+     ======================================================== */
+  function initServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    var register = function () {
+      navigator.serviceWorker.register('/sw.js').catch(function (err) {
+        console.warn('[pwa] service worker registration failed:', err);
+      });
+    };
+    // 'load' may already have fired (fast/cached page) — don't miss it.
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register, { once: true });
+    }
+  }
+
+  /* ========================================================
      Boot
      ======================================================== */
   function boot() {
     initTopNav();
     initTheme();
     initSearchShortcut();
+    initServiceWorker();
+    initMobileTables();
   }
 
   if (document.readyState === 'loading') {

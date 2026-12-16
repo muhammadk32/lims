@@ -442,6 +442,36 @@ body {
   .topbar-search { display: none !important; }
   .topbar-contact { display: none !important; }
   .app-content { padding: 16px; }
+
+  /* ----- Ribbon nav on mobile ----- */
+  .ribbon {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 1035;
+  }
+  .ribbon-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .ribbon-tabs::-webkit-scrollbar { display: none; }
+  .ribbon-tab { flex-shrink: 0; }
+  /* Action buttons collapse behind the hamburger */
+  .ribbon-body {
+    display: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ribbon.mobile-open .ribbon-body { display: flex; }
+  .ribbon-group { flex-shrink: 0; }
+
+  /* ----- Topbar compaction ----- */
+  .app-topbar { padding: 0 12px; gap: 8px; }
+  .topbar-brand .brand-logo { height: 30px; width: 30px; }
+  .topbar-brand .brand-icon-fallback { width: 30px; height: 30px; font-size: 1rem; }
+  .topbar-brand .brand-text { font-size: 0.95rem; max-width: 120px; }
+  .topbar-brand .brand-sub { display: none; }
 }
 
 /* ==========================================================
