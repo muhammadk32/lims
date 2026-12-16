@@ -1,0 +1,82 @@
+{# ==========================================================
+   MOBILE BOTTOM NAV — app-style tab bar (phones only)
+   Hidden on desktop via CSS. Mirrors the ribbon tab
+   permissions so each role sees only their sections.
+   ========================================================== #}
+{% set path = request.path %}
+{% set ep = request.endpoint or '' %}
+{% set cur_tab = 'home' %}
+{% if (path.startswith('/orders') or (path.startswith('/reports') and not path.startswith('/reports/outsourced')) or ep.startswith('orders.')) %}{% set cur_tab = 'operations' %}
+{% elif path.startswith('/lab') or path.startswith('/results') or ep.startswith('lab.') or ep.startswith('results.') %}{% set cur_tab = 'laboratory' %}
+{% elif path.startswith('/analytics') or path.startswith('/billing') or path.startswith('/reports/outsourced') or ep.startswith('billing.') or ep == 'reports.outsourced' or ep == 'patients.history_by_phone' %}{% set cur_tab = 'reports' %}
+{% elif (path.startswith('/settings') or path.startswith('/users') or path.startswith('/audit') or (path.startswith('/patients') and ep != 'patients.history_by_phone') or ep.startswith('form_settings.')) %}{% set cur_tab = 'admin' %}
+{% elif ep.startswith('tests.') %}{% set cur_tab = 'lts' %}
+{% elif ep.startswith('dashboard.') %}{% set cur_tab = 'home' %}
+{% endif %}
+
+<nav class="mobile-bottomnav" aria-label="Main navigation">
+  <a href="{{ url_for('dashboard.index') }}" class="mbn-item {% if cur_tab == 'home' %}active{% endif %}">
+    <i class="bi bi-speedometer2"></i><span>Home</span>
+  </a>
+  {% if can('create_order') or can('view_orders') %}
+  <a href="{{ url_for('orders.list_orders') }}" class="mbn-item {% if cur_tab == 'operations' %}active{% endif %}">
+    <i class="bi bi-clipboard2-pulse"></i><span>Orders</span>
+  </a>
+  {% endif %}
+  {% if can('receive_samples') or can('process_tests') or can('verify_results') %}
+  <a href="{{ url_for('lab.receiving') }}" class="mbn-item {% if cur_tab == 'laboratory' %}active{% endif %}">
+    <i class="bi bi-clipboard2-check"></i><span>Lab</span>
+  </a>
+  {% endif %}
+  {% if can('view_analytics') or can('view_billing') %}
+  <a href="{{ url_for('analytics.index') }}" class="mbn-item {% if cur_tab == 'reports' %}active{% endif %}">
+    <i class="bi bi-bar-chart-line"></i><span>Reports</span>
+  </a>
+  {% endif %}
+  <button type="button" class="mbn-item" id="mbnMenu"
+          onclick="var t=document.getElementById('topnavToggle'); if(t) t.click();">
+    <i class="bi bi-grid-3x3-gap"></i><span>Menu</span>
+  </button>
+</nav>
+
+<style>
+/* ===== MOBILE BOTTOM NAV (app-style tab bar) ===== */
+@media (max-width: 991.98px) {
+  .mobile-bottomnav {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    display: flex;
+    background: var(--bs-body-bg);
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+    z-index: 1040;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .mbn-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 2px 6px;
+    background: none;
+    border: none;
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+  }
+  .mbn-item i { font-size: 1.25rem; line-height: 1; }
+  .mbn-item.active { color: var(--brand-primary, #0d6efd); }
+  /* Keep page content clear of the tab bar */
+  .app-main { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0)); }
+}
+@media (min-width: 992px) {
+  .mobile-bottomnav { display: none; }
+}
+</style>

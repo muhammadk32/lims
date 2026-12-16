@@ -74,6 +74,31 @@
   .qa-row:last-child { border-bottom: none; }
   @media (max-width: 1100px) { .qa-row { grid-template-columns: 180px repeat(3, 1fr); } }
 
+  /* ---- Phones: stack into an app-style menu list ---- */
+  @media (max-width: 767.98px) {
+    .dash-head h1 { font-size: 1.35rem; }
+    .dash-sub { font-size: 0.8rem; }
+    .qa-rows { gap: 10px; }
+    .qa-row {
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding: 10px 0;
+    }
+    .qa-cat {
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      justify-content: flex-start;
+    }
+    .qa-item {
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 0.88rem;
+      justify-content: flex-start;
+      text-align: left;
+    }
+  }
+
   /* ---- Category button (orange 3D pill) ---- */
   .qa-cat {
     display: flex; align-items: center; justify-content: center;
