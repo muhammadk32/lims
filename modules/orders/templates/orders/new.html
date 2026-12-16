@@ -72,6 +72,22 @@
   flex-shrink: 0 !important;
 }
 
+/* ===== Phones: stack billing fields, roomier page ===== */
+@media (max-width: 767.98px) {
+  #billingForm {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  .billing-flex-group .form-control,
+  .billing-flex-group .input-group-text,
+  .billing-flex-group .btn {
+    height: 44px !important;
+  }
+  .rec-page {
+    padding: 10px 10px 24px !important;
+  }
+}
+
 /* ===== round corners global ===== */
 /* Section cells (patient, tests, billing, etc.) */
 .rec-cell { border-radius:12px !important; overflow:hidden; border:2px solid #212529 !important; }

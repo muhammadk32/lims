@@ -395,6 +395,98 @@ table[class$="-table"] tbody td {
 /* Fix for tables inside specific wrappers */
 .wrap table thead th, .table thead th { font-size: 0.82rem !important; }
 .wrap table tbody td, .table tbody td { font-size: 0.85rem !important; }
+
+/* ============================================================
+   COMMISSION % — three separate cells: input | unit | save
+   Each <td> keeps the table's own vertical borders, so every
+   control sits inside its own grid box. Overrides the generic
+   .app-content input/button rules that forced 90px/8px-radius.
+   ============================================================ */
+/* Cell 1 — standalone number input */
+.app-content table .rfc-comm-input-cell {
+  text-align: center !important;
+  padding: 8px 6px !important;
+}
+.app-content table .rfc-comm-form {
+  display: block !important;
+  margin: 0 !important;
+}
+.app-content table .rfc-comm-input-cell .rfc-comm-input {
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  height: 36px !important;
+  padding: 4px 6px !important;
+  margin: 0 auto !important;
+  display: block !important;
+  border: 2px solid #1a1a1a !important;
+  border-radius: 6px !important;
+  font-size: 0.85rem !important;
+  text-align: center !important;
+  background: #fff8ee !important;
+  box-sizing: border-box !important;
+}
+.app-content table .rfc-comm-input-cell .rfc-comm-input:focus {
+  outline: none !important;
+  border-color: #0d6efd !important;
+  box-shadow: none !important;
+}
+
+/* Cell 2 — % unit badge, its own separated cell */
+.app-content table .rfc-comm-unit-cell {
+  text-align: center !important;
+  padding: 8px 4px !important;
+}
+.app-content table .rfc-comm-unit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 30px !important;
+  height: 36px !important;
+  padding: 0 8px !important;
+  border: 2px solid #1a1a1a !important;
+  border-radius: 6px !important;
+  background: #e9ecef !important;
+  color: #495057 !important;
+  font-size: 0.85rem !important;
+  font-weight: 700 !important;
+  box-sizing: border-box !important;
+}
+
+/* Cell 3 — green save button, its own separated cell */
+.app-content table .rfc-comm-save-cell {
+  text-align: center !important;
+  padding: 8px 6px !important;
+}
+.app-content table .rfc-comm-save-cell .rfc-save {
+  flex: none !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  max-height: 36px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #198754 !important;
+  border: 2px solid #146c43 !important;
+  border-radius: 6px !important;
+  color: #fff !important;
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+.app-content table .rfc-comm-save-cell .rfc-save:hover {
+  background: #146c43 !important;
+}
+/* Last Used date (column 5): guaranteed room, no overlap
+   into the Commission % cells */
+.rfc-table tbody td:nth-child(5) {
+  padding-right: 14px !important;
+  white-space: nowrap !important;
+}
 </style>
 {% endblock %}
 
@@ -473,8 +565,10 @@ table[class$="-table"] tbody td {
         <th style="width: 20%;">Clinic</th>
         <th style="width: 14%;">Phone</th>
         <th class="center" style="width: 8%;">Times Used</th>
-        <th class="num" style="width: 12%;">Last Used</th>
-        <th class="num" style="width: 15%;">Commission %</th>
+        <th class="num" style="width: 110px; min-width: 110px;">Last Used</th>
+        <th class="center" style="width: 96px; min-width: 96px;">Commission %</th>
+        <th class="center" style="width: 48px; min-width: 48px;">Unit</th>
+        <th class="center" style="width: 60px; min-width: 60px;">Save</th>
         <th class="center" style="width: 5%;">Del</th>
       </tr>
     </thead>
@@ -498,19 +592,22 @@ table[class$="-table"] tbody td {
             —
           {% endif %}
         </td>
-        <td class="num">
+        <td class="num rfc-comm-input-cell">
           <form method="POST"
                 action="{{ url_for('settings.referral_commission', rid=r.id) }}"
+                id="comm-{{ r.id }}"
                 class="rfc-comm-form">
             <input type="number" name="commission_percent"
                    step="0.01" min="0" max="100"
                    value="{{ '%.2f'|format(r.commission_percent or 0) }}"
                    class="rfc-comm-input">
-            <span class="rfc-comm-pct">%</span>
-            <button type="submit" class="rfc-save" title="Save commission">
-              <i class="bi bi-check-lg"></i>
-            </button>
           </form>
+        </td>
+        <td class="center rfc-comm-unit-cell"><span class="rfc-comm-unit">%</span></td>
+        <td class="center rfc-comm-save-cell">
+          <button type="submit" form="comm-{{ r.id }}" class="rfc-save" title="Save commission">
+            <i class="bi bi-check-lg"></i>
+          </button>
         </td>
         <td class="center">
           <form method="POST"

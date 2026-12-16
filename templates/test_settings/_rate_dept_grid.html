@@ -99,7 +99,8 @@
               <th>Selected Test Name</th>
               <th style="width:80px;">Lab Rate</th>
               <th style="width:80px;">Dis. Amt</th>
-              <th style="width:80px;">Commission</th>
+              <th style="width:70px;" class="text-end">Comm %</th>
+              <th style="width:90px;" class="text-end">Comm Amt</th>
               <th style="width:70px;"></th>
             </tr>
           </thead>
@@ -124,6 +125,7 @@
                        placeholder="{{ row.discount_amt or 0 }} (dept)"
                        style="width:90px;padding:4px 8px;border:1px solid #0d6efd;border-radius:4px;font-size:0.86rem;text-align:right;">
               </td>
+              <td class="text-end">{{ dept_comm_pct or 0 }}%</td>
               <td class="text-end">{{ row.commission_amt or 0 }}</td>
               <td class="text-end">
                 <form id="ovr-{{ row.test.id }}" method="POST" action="{{ url_for('tests.rate_test_save_override', cat_id=rate_category.id, test_id=row.test.id) }}" style="display:inline;">

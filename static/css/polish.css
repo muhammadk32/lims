@@ -389,3 +389,183 @@
         color: #212529 !important;
     }
 }
+/* ============================================================
+   LAB TESTS banner — vertically centered actions, balanced
+   padding, high-contrast Add Test button on the blue gradient
+   ============================================================ */
+.lt-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    padding: 8px 20px !important;
+    margin-bottom: 10px !important;
+}
+.lt-header .lt-title,
+.lt-header h1, .lt-header h2 {
+    font-size: 1.05rem !important;
+    line-height: 1.25 !important;
+}
+.lt-header .lt-subtitle {
+    font-size: 0.72rem !important;
+    margin-top: 1px !important;
+}
+.lt-header .lt-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+.lt-header .lt-btn {
+    height: 34px !important;
+    padding: 0 16px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    box-sizing: border-box !important;
+}
+/* + ADD TEST — solid white on blue gradient for max contrast */
+.lt-header .lt-actions .lt-btn-primary {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 2px solid #ffffff !important;
+    color: #003380 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+    text-transform: uppercase !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+    text-decoration: none !important;
+}
+.lt-header .lt-actions .lt-btn-primary:hover {
+    background: #f0f6ff !important;
+    background-image: none !important;
+    border-color: #f0f6ff !important;
+    color: #003380 !important;
+    transform: translateY(-1px);
+}
+
+/* Filter strip — tidy button row under the banner */
+.lt-filter {
+    margin-top: 4px !important;
+    align-items: end !important;
+}
+.lt-filter .lt-field:last-child {
+    display: flex !important;
+    align-items: flex-end !important;
+    gap: 6px !important;
+}
+.lt-filter .lt-field:last-child .lt-btn {
+    flex: 0 0 auto !important;
+}
+
+/* ============================================================
+   LAB TESTS banner — mobile: compact height, full-width buttons
+   ============================================================ */
+@media (max-width: 767.98px) {
+    .lt-header {
+        padding: 8px 14px !important;
+        gap: 8px !important;
+    }
+    .lt-header .lt-title,
+    .lt-header h1, .lt-header h2 {
+        font-size: 1rem !important;
+    }
+    .lt-header .lt-subtitle {
+        font-size: 0.7rem !important;
+    }
+    /* Action buttons share one full-width row under the title */
+    .lt-header .lt-actions {
+        width: 100% !important;
+    }
+    .lt-header .lt-actions .lt-btn {
+        flex: 1 1 0 !important;
+        justify-content: center !important;
+        height: 38px !important;
+        font-size: 0.8rem !important;
+    }
+    /* Reassert white Add Test on mobile */
+    .lt-header .lt-actions .lt-btn-primary {
+        background: #ffffff !important;
+        background-image: none !important;
+        border: 2px solid #ffffff !important;
+        color: #003380 !important;
+        font-weight: 800 !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+    }
+    /* Filter strip: single column, full-width controls */
+    .lt-filter {
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+        padding: 12px !important;
+    }
+    .lt-filter .lt-field input,
+    .lt-filter .lt-field select {
+        height: 42px !important;
+        font-size: 1rem !important;
+    }
+    .lt-filter .lt-field:last-child {
+        display: flex !important;
+        gap: 8px !important;
+    }
+    .lt-filter .lt-field:last-child .lt-btn {
+        flex: 1 1 0 !important;
+        justify-content: center !important;
+        height: 42px !important;
+    }
+    /* Bottom clearance for the tab bar */
+    .lt-page {
+        padding-bottom: 96px !important;
+    }
+}
+
+/* ============================================================
+   LAB TESTS — mobile extras: bulletproof white Add Test button
+   + RATE column never clipped
+   ============================================================ */
+@media (max-width: 767.98px) {
+    /* Any .lt-btn-primary inside the blue banner stays white,
+       regardless of wrapper structure or theme gradient */
+    .lt-header a.lt-btn-primary,
+    .lt-header button.lt-btn-primary,
+    .lt-header .lt-actions .lt-btn-primary {
+        background: #ffffff !important;
+        background-image: none !important;
+        border: 2px solid #ffffff !important;
+        color: #003380 !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.03em !important;
+        text-transform: uppercase !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+        text-decoration: none !important;
+    }
+    .lt-header a.lt-btn-primary:hover,
+    .lt-header button.lt-btn-primary:hover,
+    .lt-header .lt-actions .lt-btn-primary:hover {
+        background: #f0f6ff !important;
+        background-image: none !important;
+        border-color: #f0f6ff !important;
+        color: #003380 !important;
+    }
+
+    /* Tables: keep a real min-width so the JS .table-responsive
+       wrapper scrolls instead of clipping the last columns */
+    table.lt-table {
+        min-width: 900px !important;
+        width: 100% !important;
+    }
+    /* Numeric columns (Rate etc.): never wrap, keep right padding
+       so trailing decimals like 2,200.00 stay fully visible */
+    table.lt-table th.num,
+    table.lt-table td.num {
+        min-width: 90px !important;
+        padding-right: 14px !important;
+        white-space: nowrap !important;
+        text-align: right !important;
+    }
+    table.lt-table td.num.price {
+        font-variant-numeric: tabular-nums;
+    }
+}

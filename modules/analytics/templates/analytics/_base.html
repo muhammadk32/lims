@@ -272,6 +272,98 @@ button.an-btn {
     print-color-adjust: exact !important;
   }
 }
+
+/* ============================================================
+   PHONES — stacked filter, KPI grid, scrollable report tables
+   (applies to every analytics report page)
+   ============================================================ */
+@media (max-width: 767.98px) {
+  .an-page {
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 8px 8px 96px !important;   /* clears the bottom tab bar */
+  }
+  .an-header { padding: 12px !important; margin-bottom: 10px !important; }
+  .an-title { font-size: 1.05rem !important; }
+  .an-subtitle { font-size: 0.72rem !important; }
+
+  /* Header buttons (Print / Excel / Back): 3 equal columns */
+  .an-actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    width: 100% !important;
+    gap: 6px !important;
+  }
+  .an-actions .an-btn {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 38px !important;
+    padding: 0 6px !important;
+    font-size: 0.72rem !important;
+  }
+
+  /* Date filter: FROM | TO on row 1, APPLY full-width on row 2 */
+  .an-filter {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    padding: 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .an-filter > div { min-width: 0 !important; }
+  .an-filter input[type="date"] {
+    width: 100% !important;
+    height: 42px !important;
+    font-size: 1rem !important;         /* prevents iOS auto-zoom */
+  }
+  .an-filter .an-btn {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    height: 42px !important;
+    font-size: 0.8rem !important;
+  }
+
+  /* KPI strip: 2-column grid, last metric spans full width */
+  .an-kpi, .an-kpi tbody, .an-kpi tr { display: block !important; }
+  .an-kpi {
+    border: none !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+  .an-kpi td {
+    display: inline-block !important;
+    width: calc(50% - 4px) !important;
+    margin: 0 4px 8px 0 !important;
+    padding: 12px 10px !important;
+    vertical-align: top !important;
+    border: 1px solid #212529 !important;
+    border-radius: 6px !important;
+    box-sizing: border-box !important;
+  }
+  .an-kpi td:last-child {
+    width: calc(100% - 4px) !important;
+    border-right: 1px solid #212529 !important;
+  }
+  .an-kpi td:first-child {
+    border-left: 1px solid #212529 !important;
+  }
+  .an-kpi-value { font-size: 1.15rem !important; }
+
+  /* Report table: min-width so the JS .table-responsive wrapper
+     scrolls horizontally instead of crushing columns */
+  .an-table {
+    min-width: 560px !important;
+    font-size: 0.85rem !important;
+  }
+  .an-table th, .an-table td { padding: 8px 6px !important; }
+
+  /* Empty state wraps cleanly instead of clipping mid-sentence */
+  .an-empty {
+    white-space: normal !important;
+    text-align: left !important;
+    font-size: 0.85rem !important;
+  }
+}
 </style>
 {% endblock %}
 

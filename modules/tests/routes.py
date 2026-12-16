@@ -264,6 +264,7 @@ def index():
 
             selected_dept = None
             dept_tests = []
+            dept_comm_pct = 0
             if dept:
                 selected_dept = TestCategory.query.get(dept)
                 if selected_dept:
@@ -272,6 +273,7 @@ def index():
                         rate_category_id=cat.id, department_id=dept).first()
                     disc_pct = (dr.discount_percent or 0) if dr else 0
                     comm_pct = (dr.commission_percent or 0) if dr else 0
+                    dept_comm_pct = comm_pct
                     # tests in this department (via category_id)
                     tests = (Test.query
                              .filter_by(category_id=dept)
@@ -296,6 +298,7 @@ def index():
                 'selected_dept': selected_dept,
                 'selected_dept_id': dept,
                 'dept_tests': dept_tests,
+                'dept_comm_pct': dept_comm_pct,
             })
             return render_template('test_settings/shell.html', **ctx)
             rates = (RateCategoryRate.query

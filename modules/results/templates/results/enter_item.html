@@ -486,6 +486,24 @@ table[class$="-table"] tbody td {
 /* ===== Full-width fixed result grid ===== */
 .ei-table { table-layout: fixed !important; }
 #col-resize-reset { bottom: 68px !important; }
+
+/* ===== Phones: compact bands + result grid ===== */
+@media (max-width: 767.98px) {
+  .ei-band {
+    grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+    gap: 8px 14px !important;
+    padding: 10px 14px !important;
+    font-size: 0.8rem !important;
+  }
+  .ei-band.has-photo { grid-template-columns: auto repeat(2, minmax(0,1fr)) !important; }
+  .ei-band .v { font-size: 13px !important; }
+  .ei-bar { gap: 6px; }
+  .ei-bar .er-btn, .ei-bar .ei-btn { font-size: 0.75rem !important; padding: 6px 10px !important; }
+  .ei-table thead th, .ei-table tbody td { padding: 8px 6px !important; font-size: 0.8rem !important; }
+  .ei-table .name { font-size: 0.82rem !important; }
+  /* Lift the reset-columns button above the bottom tab bar */
+  #col-resize-reset { bottom: 68px !important; }
+}
 </style>
 {% endblock %}
 

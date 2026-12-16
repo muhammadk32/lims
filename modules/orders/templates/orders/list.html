@@ -398,6 +398,13 @@ html body .app-content .dl-table th:nth-child(10) { width: 7% !important; }    /
 html body .app-content .dl-table th:nth-child(11) { width: 7% !important; }    /* Dues */
 html body .app-content .dl-table th:nth-child(12) { width: 11% !important; }   /* Company Name */
 html body .app-content .dl-table th:nth-child(13) { width: 4% !important; }    /* Actions */
+
+/* Phones: single-column filters, larger touch targets */
+@media (max-width: 767.98px) {
+  .dl-filter { padding: 12px; }
+  .dl-filter-row { grid-template-columns: 1fr; }
+  .dl-field input, .dl-field select { height: 44px; font-size: 1rem; }
+}
 </style>
 
 

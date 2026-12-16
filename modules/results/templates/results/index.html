@@ -93,6 +93,20 @@
   box-shadow: 0 0 0 3px rgba(13,110,253,0.15);
 }
 
+/* Phones: stack filter fields, larger touch targets */
+@media (max-width: 767.98px) {
+  .pr-filter {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 12px;
+  }
+  .pr-filter input, .pr-filter select {
+    height: 44px;
+    font-size: 1rem; /* prevents iOS auto-zoom */
+  }
+  .pr-btn { width: 100%; justify-content: center; height: 44px; }
+}
+
 /* Buttons */
 .pr-btn {
   display: inline-flex;
