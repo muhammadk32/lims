@@ -348,15 +348,18 @@
   function initServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     var register = function () {
+      // sw.js calls skipWaiting() + clients.claim(), so the new worker
+      // takes control without needing a manual reload.
       navigator.serviceWorker.register('/sw.js').catch(function (err) {
         console.warn('[pwa] service worker registration failed:', err);
       });
     };
-    // 'load' may already have fired (fast/cached page) — don't miss it.
-    if (document.readyState === 'complete') {
-      register();
+    // Register as early as possible — 'load' can be delayed by slow
+    // assets, and installability checks want an active worker sooner.
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', register, { once: true });
     } else {
-      window.addEventListener('load', register, { once: true });
+      register();
     }
   }
 

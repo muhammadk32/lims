@@ -7,9 +7,9 @@ REM      https://localhost:5000
 REM  Channel 2 (phones on same Wi-Fi):
 REM      https://192.168.1.74:5000
 REM  Channel 3 (mobile data / anywhere):
-REM      https://<random>.trycloudflare.com
-REM      (shown in a popup + saved to tunnel_url.txt —
-REM       changes every restart)
+REM      https://<pc>.<tailnet>.ts.net
+REM      PERMANENT Tailscale Funnel URL — same link
+REM      every time (shown in popup + tunnel_url.txt)
 REM
 REM  One HTTPS server covers channels 1+2 because
 REM  the mkcert cert includes localhost + LAN IP.
@@ -60,18 +60,19 @@ if "%PORTBUSY%"=="1" (
     echo     Done - port is free.
 )
 
-REM --- Cloudflare tunnel (channel 3: mobile data) ---
-REM Runs MINIMIZED, output logged to certs\tunnel.log so the
-REM watcher below can extract the public URL and show it to you.
-if not exist "certs\cloudflared.exe" goto no_tunnel
-echo [3/4] Starting Cloudflare tunnel (minimized)...
-if exist "certs\tunnel.log" del "certs\tunnel.log" >nul 2>&1
-start "LabMS Tunnel" /min cmd /c "cd /d %~dp0 && certs\cloudflared.exe tunnel --url https://localhost:5000 --no-autoupdate > certs\tunnel.log 2>&1"
-echo       The public URL will pop up on screen automatically
-echo       and be saved to tunnel_url.txt when ready.
+REM --- Tailscale Funnel (channel 3: permanent internet URL) ---
+REM Gives a fixed https://<pc>.<tailnet>.ts.net address that never
+REM changes — required for PWA / Android app install.
+set "TSCALE=C:\Program Files\Tailscale\tailscale.exe"
+if not exist "%TSCALE%" goto no_tunnel
+echo [3/4] Starting Tailscale Funnel (permanent URL)...
+"%TSCALE%" up >nul 2>&1
+"%TSCALE%" funnel --bg https+insecure://localhost:5000 >nul 2>&1
+echo       Permanent URL will pop up on screen and be saved
+echo       to tunnel_url.txt.
 goto tunnel_done
 :no_tunnel
-echo [3/4] cloudflared.exe not found - skipping remote tunnel.
+echo [3/4] Tailscale not found - skipping remote tunnel.
 :tunnel_done
 
 REM --- Start Flask server in THIS window (blocks) ---
@@ -80,16 +81,17 @@ echo.
 echo   Channels:
 echo     This PC (Chrome):  https://localhost:5000
 echo     Same Wi-Fi phone:  https://192.168.1.74:5000
-echo     Mobile data:       popup / tunnel_url.txt
+echo     Mobile data:       https://admin-adl.tail284bdb.ts.net
+echo                          (permanent - also in tunnel_url.txt)
 echo.
 echo   Chrome will open automatically once the server
 echo   is fully ready (migrations can take ~30s).
 echo.
 
 REM Watcher (hidden): opens Chrome once port 5000 answers, then
-REM scans certs\tunnel.log for the public trycloudflare URL,
-REM saves it to tunnel_url.txt and pops a notification with it.
-start "LabMS - Watcher" powershell -NoProfile -WindowStyle Hidden -Command "$ok=$false; for($i=0;$i -lt 90;$i++){ try { $c=New-Object Net.Sockets.TcpClient; $c.Connect('localhost',5000); $c.Close(); $ok=$true; break } catch { Start-Sleep -Seconds 2 } }; if($ok){ Start-Process 'chrome.exe' 'https://localhost:5000' }; $log='%~dp0certs\tunnel.log'; $url=''; for($i=0;$i -lt 60 -and -not $url;$i++){ if(Test-Path $log){ $m=Select-String -Path $log -Pattern 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | Select-Object -First 1; if($m){ $url=$m.Matches[0].Value } }; if(-not $url){ Start-Sleep -Seconds 2 } }; if($url){ $url | Out-File '%~dp0tunnel_url.txt' -Encoding ascii; Start-Process msg -ArgumentList '*','/TIME:120',('LabMS remote access URL (mobile data): '+$url) -ErrorAction SilentlyContinue }"
+REM reads the permanent Tailscale Funnel URL, saves it to
+REM tunnel_url.txt and pops a notification with it.
+start "LabMS - Watcher" powershell -NoProfile -WindowStyle Hidden -Command "$ok=$false; for($i=0;$i -lt 90;$i++){ try { $c=New-Object Net.Sockets.TcpClient; $c.Connect('localhost',5000); $c.Close(); $ok=$true; break } catch { Start-Sleep -Seconds 2 } }; if($ok){ Start-Process 'chrome.exe' 'https://localhost:5000' }; $ts='C:\Program Files\Tailscale\tailscale.exe'; $url=''; if(Test-Path $ts){ for($i=0;$i -lt 15 -and -not $url;$i++){ try { $j=& $ts status --json | ConvertFrom-Json; $dn=$j.Self.DNSName; if($dn){ $url='https://'+$dn.TrimEnd('.') } } catch {}; if(-not $url){ Start-Sleep -Seconds 2 } } }; if($url){ $url | Out-File '%~dp0tunnel_url.txt' -Encoding ascii; Start-Process msg -ArgumentList '*','/TIME:120',('LabMS permanent URL (any phone, anywhere): '+$url) -ErrorAction SilentlyContinue }"
 
 python app.py
 

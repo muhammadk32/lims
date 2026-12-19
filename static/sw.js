@@ -11,7 +11,7 @@
    - Everything else (POSTs, API calls, CDN): pass through.
    ========================================================== */
 
-const STATIC_CACHE = 'labms-static-v1';
+const STATIC_CACHE = 'labms-static-v2';
 
 const OFFLINE_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">

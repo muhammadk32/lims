@@ -22,6 +22,7 @@ def _icon_url(filename):
     return url_for('static', filename=f'images/{filename}')
 
 
+@pwa_bp.route('/manifest.json')
 @pwa_bp.route('/manifest.webmanifest')
 def manifest():
     from core.branding import get_branding
@@ -47,6 +48,23 @@ def manifest():
         'purpose': 'maskable',
     })
 
+    screenshots = [
+        {
+            'src': _icon_url('screenshot-mobile.png'),
+            'sizes': '540x720',
+            'type': 'image/png',
+            'form_factor': 'narrow',
+            'label': lab_name,
+        },
+        {
+            'src': _icon_url('screenshot-desktop.png'),
+            'sizes': '1280x720',
+            'type': 'image/png',
+            'form_factor': 'wide',
+            'label': lab_name,
+        },
+    ]
+
     payload = {
         'id': '/',
         'name': lab_name,
@@ -55,9 +73,13 @@ def manifest():
         'start_url': '/',
         'scope': '/',
         'display': 'standalone',
+        'orientation': 'any',
+        'categories': ['medical', 'business', 'productivity'],
+        'prefer_related_applications': False,
         'background_color': '#ffffff',
         'theme_color': theme_color,
         'icons': icons,
+        'screenshots': screenshots,
     }
     return current_app.response_class(
         json.dumps(payload), mimetype='application/manifest+json'
@@ -72,3 +94,30 @@ def service_worker():
     response.headers['Cache-Control'] = 'no-cache'
     response.headers['Service-Worker-Allowed'] = '/'
     return response
+
+
+@pwa_bp.route('/.well-known/assetlinks.json')
+def assetlinks():
+    """Android App Links / TWA verification file.
+
+    Reads certs/twa.json: {"package": "<android.package.name>",
+    "fingerprints": ["<SHA256 cert fingerprint>", ...]}.
+    Populate it after generating the APK (PWABuilder shows both values).
+    """
+    path = os.path.join(current_app.root_path, 'certs', 'twa.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            cfg = json.load(f)
+        pkg = cfg['package']
+        fps = cfg['fingerprints']
+    except Exception:
+        return ('Not found', 404)
+    docs = [{
+        'relation': ['delegate_permission/common.handle_all_urls'],
+        'target': {
+            'namespace': 'android_app',
+            'package_name': pkg,
+            'sha256_cert_fingerprints': fps,
+        },
+    }]
+    return current_app.response_class(json.dumps(docs), mimetype='application/json')
