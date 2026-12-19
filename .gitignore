@@ -65,3 +65,7 @@ _fresh_label.pdf
 
 # ---- Local HTTPS certs (machine-specific, contains private key) ----
 certs/
+
+# Android app signing secrets - NEVER commit
+android-app/signing.keystore
+android-app/signing-key-info.txt

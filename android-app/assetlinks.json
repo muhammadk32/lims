@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "net.ts.tail284bdb.admin_adl.twa",
+        "sha256_cert_fingerprints": ["AD:E5:3C:A1:D2:86:DC:1E:6F:F8:8D:8B:85:86:11:0E:09:BF:71:E3:85:C5:34:B7:94:2E:66:19:BD:BA:75:72"]
+      }
+    }]
