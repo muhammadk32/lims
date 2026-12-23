@@ -11,7 +11,7 @@
    - Everything else (POSTs, API calls, CDN): pass through.
    ========================================================== */
 
-const STATIC_CACHE = 'labms-static-v3';
+const STATIC_CACHE = 'labms-static-v4';
 
 const OFFLINE_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -75,6 +75,8 @@ self.addEventListener('push', function (event) {
       badge: '/static/images/icon-192.png',
       tag: 'labms-notification',
       renotify: true,
+      vibrate: [300, 100, 300, 100, 300],
+      requireInteraction: true,
       data: { url: data.url },
     })
   );

@@ -35,6 +35,24 @@ def main():
     if not os.path.exists(args.sqlite):
         sys.exit(f'ERROR: SQLite file not found: {args.sqlite}')
 
+    # Force-import every module's models.py — some models (e.g. results)
+    # are only imported lazily inside route functions, so a plain
+    # create_app() does not register their tables in db.metadata.
+    import importlib
+    import pkgutil
+    import modules
+    for m in pkgutil.iter_modules(modules.__path__):
+        name = 'modules.' + m.name
+        try:
+            pkg = importlib.import_module(name)
+            if hasattr(pkg, '__path__'):
+                for sub in pkgutil.iter_modules(pkg.__path__):
+                    if sub.name == 'models':
+                        importlib.import_module(name + '.models')
+        except Exception:
+            pass
+    import core.models  # noqa: F401
+
     from app import create_app
     from extensions import db
 
@@ -52,33 +70,47 @@ def main():
 
     total_rows = 0
     with pg_engine.begin() as pg_conn, sqlite_engine.connect() as lite_conn:
-        for table in tables:
-            name = table.name
-            if name not in sqlite_tables:
-                print(f'  skip {name}: not present in SQLite')
-                continue
-            if name not in pg_tables:
-                print(f'  skip {name}: not present in Postgres schema')
-                continue
+        # SQLite never enforced FK constraints, so the source DB contains
+        # orphaned rows (dead links to deleted parents). Postgres validates
+        # FKs on insert, so disable trigger-based FK checks for the load.
+        # Requires a superuser connection (run with DATABASE_URL=postgres...).
+        pg_conn.execute(text("SET session_replication_role = 'replica'"))
+        try:
+            for table in tables:
+                name = table.name
+                if name not in sqlite_tables:
+                    print(f'  skip {name}: not present in SQLite')
+                    continue
+                if name not in pg_tables:
+                    print(f'  skip {name}: not present in Postgres schema')
+                    continue
 
-            rows = lite_conn.execute(table.select()).mappings().all()
-            if not rows:
-                print(f'  {name}: 0 rows')
-                continue
+                rows = lite_conn.execute(table.select()).mappings().all()
+                if not rows:
+                    print(f'  {name}: 0 rows')
+                    continue
 
-            if args.dry_run:
-                print(f'  {name}: {len(rows)} rows (dry-run)')
+                if args.dry_run:
+                    print(f'  {name}: {len(rows)} rows (dry-run)')
+                    total_rows += len(rows)
+                    continue
+
+                # Insert in chunks; bind params use column names shared by both DBs.
+                # Strip NUL bytes — Postgres text fields reject 0x00, SQLite allows them.
+                for i in range(0, len(rows), 500):
+                    chunk = [
+                        {k: (v.replace('\x00', '') if isinstance(v, str) else v)
+                         for k, v in r.items()}
+                        for r in rows[i:i + 500]
+                    ]
+                    pg_conn.execute(table.insert(), chunk)
+                print(f'  {name}: {len(rows)} rows inserted')
                 total_rows += len(rows)
-                continue
 
-            # Insert in chunks; bind params use column names shared by both DBs.
-            for i in range(0, len(rows), 500):
-                pg_conn.execute(table.insert(), [dict(r) for r in rows[i:i + 500]])
-            print(f'  {name}: {len(rows)} rows inserted')
-            total_rows += len(rows)
-
-        if not args.dry_run:
-            _reset_sequences(pg_conn, metadata)
+            if not args.dry_run:
+                _reset_sequences(pg_conn, metadata)
+        finally:
+            pg_conn.execute(text("SET session_replication_role = 'origin'"))
 
     print(f'\nDone. {total_rows} rows {"would be " if args.dry_run else ""}copied.')
     if args.dry_run:

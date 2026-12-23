@@ -16,7 +16,33 @@
     return { 'Content-Type': 'application/json', 'X-CSRFToken': t };
   }
 
+  // ---------- Notification chime (Web Audio, no asset needed) ----------
+  var audioCtx = null;
+  function playChime() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var t = audioCtx.currentTime;
+      [880, 1174.66].forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var start = t + i * 0.18;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.4);
+      });
+    } catch (e) { /* audio unavailable — stay silent */ }
+  }
+
   function toast(title, body, kind, link) {
+    playChime();
     if (window.LabMS && window.LabMS.showToast) {
       window.LabMS.showToast((title ? title + ' — ' : '') + (body || ''),
                              kind === 'approval_pending' ? 'warning' : 'info');
@@ -170,6 +196,18 @@
   // ---------- Boot ----------
   function init() {
     maybeAskPermission();
+    // Browsers block audio until the user interacts — unlock on first gesture.
+    var unlock = function () {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx && !audioCtx) audioCtx = new Ctx();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+      document.removeEventListener('click', unlock, true);
+      document.removeEventListener('keydown', unlock, true);
+    };
+    document.addEventListener('click', unlock, true);
+    document.addEventListener('keydown', unlock, true);
     poll();
     setInterval(poll, POLL_MS);
     document.addEventListener('visibilitychange', function () {

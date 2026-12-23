@@ -29,7 +29,7 @@ class OrderStatus:
 class Order(BaseModel):
     __tablename__ = 'orders'
 
-    order_code = db.Column(db.String(20), unique=True, nullable=False, index=True)
+    order_code = db.Column(db.String(30), unique=True, nullable=False, index=True)
 
     patient_id = db.Column(db.Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
