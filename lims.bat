@@ -5,9 +5,9 @@ REM  --------------------------------------------
 REM  Channel 1 (this PC / Chrome):
 REM      https://localhost:5000
 REM  Channel 2 (phones on same Wi-Fi):
-REM      https://192.168.1.74:5000
+REM      https://192.168.1.199:5000
 REM  Channel 3 (mobile data / anywhere):
-REM      https://<pc>.<tailnet>.ts.net
+REM      https://admin-adl.tail284bdb.ts.net
 REM      PERMANENT Tailscale Funnel URL — same link
 REM      every time (shown in popup + tunnel_url.txt)
 REM
@@ -80,7 +80,7 @@ echo [4/4] Starting server...
 echo.
 echo   Channels:
 echo     This PC (Chrome):  https://localhost:5000
-echo     Same Wi-Fi phone:  https://192.168.1.74:5000
+echo     Same Wi-Fi phone:  https://192.168.1.199:5000
 echo     Mobile data:       https://admin-adl.tail284bdb.ts.net
 echo                          (permanent - also in tunnel_url.txt)
 echo.

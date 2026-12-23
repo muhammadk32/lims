@@ -11,7 +11,7 @@
    - Everything else (POSTs, API calls, CDN): pass through.
    ========================================================== */
 
-const STATIC_CACHE = 'labms-static-v2';
+const STATIC_CACHE = 'labms-static-v3';
 
 const OFFLINE_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -51,6 +51,52 @@ self.addEventListener('activate', function (event) {
 function isStaticAsset(url) {
   return url.pathname.indexOf('/static/') === 0;
 }
+
+/* ---------- Web Push ---------- */
+self.addEventListener('push', function (event) {
+  var data = { title: 'LabMS', body: '', url: '/' };
+  try {
+    if (event.data) {
+      var parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        data.title = parsed.title || data.title;
+        data.body = parsed.body || '';
+        data.url = parsed.url || data.url;
+      } else {
+        data.body = event.data.text();
+      }
+    }
+  } catch (e) { /* keep defaults */ }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/static/images/icon-192.png',
+      badge: '/static/images/icon-192.png',
+      tag: 'labms-notification',
+      renotify: true,
+      data: { url: data.url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var target = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(function (clients) {
+        for (var i = 0; i < clients.length; i++) {
+          var c = clients[i];
+          if (c.url.indexOf(self.location.origin) === 0 && 'focus' in c) {
+            c.navigate(target);
+            return c.focus();
+          }
+        }
+        return self.clients.openWindow(target);
+      })
+  );
+});
 
 self.addEventListener('fetch', function (event) {
   const req = event.request;

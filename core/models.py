@@ -419,3 +419,63 @@ class CultureAntibiotic(BaseModel):
 
     def __repr__(self):
         return f'<CultureAntibiotic item={self.order_item_id} ab={self.antibiotic_id}>'
+
+
+# ============================================================
+# NOTIFICATIONS — in-app alerts + web push subscriptions
+# ============================================================
+class Notification(BaseModel):
+    """One alert shown to a single user (bell dropdown + toast + push)."""
+    __tablename__ = 'notifications'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'),
+                        nullable=False, index=True)
+    kind = db.Column(db.String(30), nullable=False, default='info')
+    title = db.Column(db.String(150), nullable=False)
+    message = db.Column(db.String(500), nullable=True)
+    link = db.Column(db.String(255), nullable=True)
+    order_id = db.Column(db.Integer, nullable=True, index=True)
+    is_read = db.Column(db.Boolean, nullable=False, default=False)
+    read_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+    def mark_read(self):
+        from datetime import datetime as _dt
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = _dt.utcnow()
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'kind': self.kind,
+            'title': self.title,
+            'message': self.message,
+            'link': self.link,
+            'order_id': self.order_id,
+            'is_read': self.is_read,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M')
+                         if self.created_at else '',
+        }
+
+    def __repr__(self):
+        return f'<Notification {self.kind} user={self.user_id}>'
+
+
+class PushSubscription(BaseModel):
+    """A browser/device Web Push subscription for one user."""
+    __tablename__ = 'push_subscriptions'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'),
+                        nullable=False, index=True)
+    endpoint = db.Column(db.Text, nullable=False, unique=True)
+    p256dh = db.Column(db.String(255), nullable=False)
+    auth = db.Column(db.String(255), nullable=False)
+    user_agent = db.Column(db.String(255), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+    def __repr__(self):
+        return f'<PushSubscription user={self.user_id}>'

@@ -17,7 +17,7 @@ if exist "venv\Scripts\activate.bat" (
 )
 
 echo.
-echo  Mobile URL: https://192.168.1.74:5000
+echo  Mobile URL: https://192.168.1.199:5000
 echo  (If your PC IP changed, check with: ipconfig)
 echo.
 python app.py

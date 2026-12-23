@@ -223,6 +223,10 @@ def create_app(config_name=None):
     register_error_handlers(app)
     register_cli(app)
 
+    # ---------- Notifications (in-app + web push) ----------
+    from core.notifications import register_notification_hooks
+    register_notification_hooks()
+
     # ---------- Flask-Login ----------
     _configure_login_manager(app)
 

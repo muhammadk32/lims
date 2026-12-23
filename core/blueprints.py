@@ -24,6 +24,7 @@ def register_blueprints(app):
     from modules.test_settings import test_settings_bp
     from modules.form_settings import form_settings_bp
     from modules.analytics import analytics_bp
+    from modules.notifications import notifications_bp
     from core.pwa import pwa_bp
 
     app.register_blueprint(pwa_bp)
@@ -43,3 +44,4 @@ def register_blueprints(app):
     app.register_blueprint(test_settings_bp)
     app.register_blueprint(form_settings_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(notifications_bp)
