@@ -69,3 +69,6 @@ certs/
 # Android app signing secrets - NEVER commit
 android-app/signing.keystore
 android-app/signing-key-info.txt
+
+# Database backups (may contain patient data)
+backups/
